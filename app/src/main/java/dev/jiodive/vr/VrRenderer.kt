@@ -44,8 +44,16 @@ class VrRenderer(
     @Volatile var fps = 0
     // Gaze is low: at the bottom fifth of the screen or below it. Brings the controls back.
     @Volatile var lookingDown = false
+    /** Heading from the phone's rotation-vector sensor (compass + gyro), radians, turning left = +. NaN: none. */
+    @Volatile var compassYaw = Float.NaN
+    // Head-tracker yaw minus compass yaw, smoothed. The head tracker drifts slowly in yaw; the compass
+    // does not. Holding the screen at a fixed compass heading cancels the drift.
+    private var driftNow = Float.NaN
+    private var driftAtRecenter = 0f
+    private var lastDriftNs = 0L
 
     private var yaw = 0f
+    private var pitch = 0f
     private var hitDistance = 3f
     private var modelInit = false
 
@@ -108,16 +116,35 @@ class VrRenderer(
         val headYaw = atan2(-dx, -dz)
 
         var modelDirty = !modelInit
+        val c = compassYaw
+        val nowNs = System.nanoTime()
+        // Only while looking roughly level: the heading of a forward vector is unreliable straight up or down.
+        if (!c.isNaN() && kotlin.math.abs(dy) < 0.8f) {
+            val off = wrap(headYaw - c)
+            val dt = if (lastDriftNs == 0L) 0f else (nowNs - lastDriftNs) / 1e9f
+            driftNow = if (driftNow.isNaN()) off.also { driftAtRecenter = it } else follow(driftNow, off, (dt / DRIFT_TAU_S).coerceAtMost(1f))
+            modelDirty = true
+        }
+        lastDriftNs = nowNs
         if (recenterRequested) {
             recenterRequested = false
-            yaw = headYaw; modelDirty = true // yaw only: the screen stays upright and level
+            // The screen goes where you look, up or down too (lying down, it can be on the ceiling), facing
+            // you with its edges level: yaw and pitch, never roll. Looking steeply up or down, the forward
+            // direction says little about heading, so the head's up axis is blended in: with no roll,
+            // fwd_h*cos(p) - up_h*sin(p) is the facing direction at any pitch.
+            val cp = sqrt((1 - dy * dy).coerceAtLeast(0f))
+            val hx = dx * cp - headView[1] * dy; val hz = dz * cp - headView[9] * dy
+            yaw = atan2(-hx, -hz); pitch = kotlin.math.asin(dy.coerceIn(-1f, 1f)); modelDirty = true
+            if (!driftNow.isNaN()) driftAtRecenter = driftNow
         }
 
         if (meshDirty) { meshDirty = false; buildMesh() }
         if (modelDirty) {
             modelInit = true
             Matrix.setIdentityM(model, 0)
-            Matrix.rotateM(model, 0, Math.toDegrees(yaw.toDouble()).toFloat(), 0f, 1f, 0f)
+            val drift = if (driftNow.isNaN()) 0f else wrap(driftNow - driftAtRecenter)
+            Matrix.rotateM(model, 0, Math.toDegrees((yaw + drift).toDouble()).toFloat(), 0f, 1f, 0f)
+            Matrix.rotateM(model, 0, Math.toDegrees(pitch.toDouble()).toFloat(), 1f, 0f, 0f)
             Matrix.invertM(invModel, 0, model, 0)
         }
         hitTest(dx, dy, dz)
@@ -231,6 +258,11 @@ class VrRenderer(
     }
 
     companion object {
+        /** Seconds for the drift estimate to settle; long enough to average out compass noise. */
+        const val DRIFT_TAU_S = 20f
+        fun wrap(a: Float) = atan2(sin(a), cos(a))
+        /** Moves angle f a fraction k of the way to target, along the short way round. */
+        fun follow(f: Float, target: Float, k: Float) = wrap(f + wrap(target - f) * k)
         const val SEGMENTS = 64
         const val MAX_ARC = 1.4f // radians, about 80 degrees
 

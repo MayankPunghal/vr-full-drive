@@ -72,8 +72,13 @@ different key, Android refuses to install an update over the old app.
 - VR controls (Dec 2026 revamp, after phone feedback "no stupid buttons, nothing scrollable"): one
   bar of five large icon buttons (back, home, fill, voice, settings), swapped for playback buttons
   in full-screen viewing, where it hides 1.2 s after you look away and returns when you look down.
-  Gaze is sent as mouse hover, so buttons and page links light up under the dot. A press under
-  0.6 s clicks; holding 3 s recenters (yaw only: the screen stays upright and level). Pages scroll
+  Gaze is sent as mouse hover only to our own buttons and Home: on web pages a pointer that never
+  rests kept video controls up and closed hover menus, so pages get taps only (like a touch laptop).
+  The bar also hides while a large in-page video plays. A press under 0.6 s clicks; holding 3 s
+  recenters with yaw and pitch, never roll (lying down works; edges stay level).
+- Yaw drift: Cardboard's tracker drifts slowly in yaw. The renderer low-pass filters (20 s)
+  head-yaw minus the TYPE_ROTATION_VECTOR heading and turns the screen by its change since the
+  last recenter. Skipped when the sensor reports low accuracy or the gaze is steep (|y| > 0.8). Pages scroll
   (mouse-wheel events at the gaze point, so site scrollers work) when you look at their top or
   bottom 12% for 0.5 s. Pressing a page text box opens voice typing into it. Home in VR is a fixed one-screen grid sized
   in vh/vw. A press outside an open panel closes it. Screen drag ("Move") was removed.

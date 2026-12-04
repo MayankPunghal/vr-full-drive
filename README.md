@@ -36,7 +36,7 @@
 ## What you get
 
 - **A floating screen in VR** that stays put in the room while you look around. Pick **TV**, **Large** or **Theatre** size, or set size, distance and curve yourself.
-- **Point and press.** A dot follows your gaze and whatever it rests on lights up; press the headset's button (it taps the screen) to click it. Home and every panel fit on one screen, so nothing needs scrolling; on web pages, look at the top or bottom edge to scroll. Optional **dwell click** for the app's own buttons: hold your gaze for a moment and it clicks.
+- **Point and press.** A dot follows your gaze and the app's buttons light up under it; press the headset's button (it taps the screen) to click it. Home and every panel fit on one screen, so nothing needs scrolling; on web pages, look at the top or bottom edge to scroll. Optional **dwell click** for the app's own buttons: hold your gaze for a moment and it clicks.
 - **Five buttons, not fifteen.** Browsing: back, home, fill screen, voice, settings. In full-screen video the bar swaps to playback buttons, fades after a second and comes back when you **look down**.
 - **Streaming sites and YouTube** one tap from Home: Netflix, Prime Video, Crunchyroll, JioHotstar, YouTube, or any address. Streaming sites open on their desktop version (their phone sites only say "use the app"); switch any site with ⋮ → **Desktop site**.
 - **Your own videos.** Play a downloaded movie or a clip from your gallery on the big screen. Pick it once; it stays in the **Phone videos** list on Home.
@@ -44,7 +44,7 @@
 - **Voice search and typing** in English (India) and Hindi. Press a text box on a page (a site's search box, say) and the app listens and types what you say into it; from the microphone button or the Home **Search** tile it becomes a web search. It refuses password boxes.
 - **High frame rate.** The app asks the phone for its fastest refresh mode in VR and shows the live FPS in settings (green at 85 and above).
 - **Lens calibration** in settings: eye distance, lens distance, vertical position, field of view and two distortion values, saved as your headset profile. No QR code needed.
-- **Recenter by holding.** Look where you want the screen and hold the headset button for 3 seconds; a ring fills, and the screen comes there, upright and level.
+- **Recenter by holding.** Look where you want the screen and hold the headset button for 3 seconds; a ring fills, and the screen comes there, up or down too (lie back and put it on the ceiling), facing you with its edges level. A compass-based correction keeps it from drifting sideways over time.
 - **Logins work like a normal browser.** Android Autofill fills saved passwords and offers to save new ones (Google Password Manager or whichever autofill service the phone uses). The app itself never stores or logs passwords.
 
 ---
@@ -226,7 +226,7 @@ Built and tested on the Android emulator. **Not yet tested on a real phone and h
 
 ## Troubleshooting
 
-- **The VR picture is tilted or drifting.** Look straight ahead and hold the headset button for 3 seconds. Keep the phone still for a second when entering VR.
+- **The VR picture is tilted or drifting.** Drift is corrected with the phone's compass; if the screen still wanders, calibrate the compass (wave the phone in a figure 8) or look where you want it and hold the headset button for 3 seconds. Keep the phone still for a second when entering VR.
 - **The headset button doesn't click.** The button must reach the screen. Check the phone sits fully in the headset; any touch on the screen counts as a click.
 - **A streaming video is black in VR but plays in normal mode.** That is DRM protection, see [About streaming services and DRM](#about-streaming-services-and-drm).
 - **A site looks like a phone site, or says "use the app".** Tap ⋮ → **Desktop site** (phone) or ⚙ → **Desktop/mobile** (VR) for that site.

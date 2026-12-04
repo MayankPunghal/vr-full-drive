@@ -8,6 +8,10 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.SurfaceTexture
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.AudioManager
@@ -387,6 +391,7 @@ class MainActivity : AppCompatActivity() {
         var pressStart = 0L; var pressLong = false
         var hoverX = -1f; var hoverY = -1f
         var edgeSince = 0L
+        var pageVideo = false; var lastVideoPoll = 0L
 
         fun onTexture(st: SurfaceTexture) {
             if (vr !== this) return
@@ -477,6 +482,7 @@ class MainActivity : AppCompatActivity() {
         container.addView(exitButton, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.START))
         setContentView(container)
         s.cardboard.onResume()
+        compassOn(true)
         Choreographer.getInstance().postFrameCallback(tick)
     }
 
@@ -490,6 +496,7 @@ class MainActivity : AppCompatActivity() {
         s.display?.release()
         s.surface?.release()
         s.cardboard.onPause()
+        compassOn(false)
         s.cardboard.onDestroy()
         browserFrame.scaleX = 1f; browserFrame.scaleY = 1f // VR draws it scaled down
         normalSlot.addView(browserFrame, MATCH_PARENT, MATCH_PARENT)
@@ -583,13 +590,20 @@ class MainActivity : AppCompatActivity() {
             // down (bottom of the screen or below) or at the controls, and hide 1.2 s after you look away.
             val fullView = customView != null || videoFill || player != null
             ui.setWatching(fullView)
+            // A big video playing inside the page also hides the bar, like full screen does.
+            if (now - s.lastVideoPoll > 1000) {
+                s.lastVideoPoll = now
+                web.evaluateJavascript("(function(){var v=$BIGGEST_VIDEO;return !!(v&&!v.paused&&v.clientWidth>innerWidth*0.6)})()") { s.pageVideo = it == "true" }
+            }
             val overControls = r.hitOk && ui.isOverControls(x, y)
-            if (!fullView || ui.panelOpen || r.lookingDown || overControls) s.lastControlsSeen = now
+            if (!(fullView || s.pageVideo) || ui.panelOpen || r.lookingDown || overControls) s.lastControlsSeen = now
             if (now - s.lastControlsSeen > 1200) { if (ui.controlsVisible) ui.hideControls() }
             else if (!ui.controlsVisible) ui.showControls()
 
-            // Gaze hover.
-            if (r.hitOk) {
+            // Gaze hover lights up our buttons (and the tiles on our own Home). Web pages get no mouse:
+            // a pointer that never rests keeps their video controls on screen and closes their hover
+            // menus as you look across to them. They get taps only, like a touchscreen laptop.
+            if (r.hitOk && (overControls || web.url == HOME)) {
                 if (kotlin.math.abs(x - s.hoverX) + kotlin.math.abs(y - s.hoverY) > 3f) {
                     hover(ui.root, if (s.hoverX < 0) MotionEvent.ACTION_HOVER_ENTER else MotionEvent.ACTION_HOVER_MOVE, x, y)
                     s.hoverX = x; s.hoverY = y
@@ -599,7 +613,7 @@ class MainActivity : AppCompatActivity() {
             // Look at the top or bottom edge of a page (not at our controls) for 0.5 s to scroll it.
             val pageH = ui.pageBottom.toFloat()
             val edge = when {
-                !r.hitOk || fullView || ui.panelOpen || overControls || y > pageH -> 0
+                !r.hitOk || fullView || s.pageVideo || ui.panelOpen || overControls || y > pageH -> 0
                 y < pageH * EDGE -> -1
                 y > pageH * (1 - EDGE) -> 1
                 else -> 0
@@ -671,6 +685,27 @@ class MainActivity : AppCompatActivity() {
         web.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
     }
 
+    /** Feeds the renderer a heading that does not drift (the rotation vector uses the magnetometer). */
+    private val compass = object : SensorEventListener {
+        private val rm = FloatArray(9)
+        override fun onSensorChanged(e: SensorEvent) {
+            // A poorly calibrated or disturbed compass would move the screen: hold the last correction instead.
+            if (e.accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) { vr?.renderer?.compassYaw = Float.NaN; return }
+            SensorManager.getRotationMatrixFromVector(rm, e.values)
+            // The head looks out of the back of the phone (-Z); its direction in East/North/Up:
+            val east = -rm[2]; val north = -rm[5]
+            // A compass heading turns clockwise; the renderer's yaw grows turning left.
+            vr?.renderer?.compassYaw = -kotlin.math.atan2(east, north)
+        }
+        override fun onAccuracyChanged(s: Sensor, a: Int) {}
+    }
+
+    private fun compassOn(on: Boolean) {
+        val sm = getSystemService(SensorManager::class.java)
+        if (!on) { sm.unregisterListener(compass); return }
+        sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)?.let { sm.registerListener(compass, it, SensorManager.SENSOR_DELAY_GAME) }
+    }
+
     fun recenter() { vr?.renderer?.recenterRequested = true }
     fun applyLens() {
         Lens.save(this, prefs)
@@ -730,6 +765,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         vr?.cardboard?.onResume()
+        if (vr != null) compassOn(true)
     }
 
     override fun onStop() {
@@ -739,6 +775,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         vr?.cardboard?.onPause()
+        compassOn(false)
         CookieManager.getInstance().flush()
         prefs.save()
         super.onPause()

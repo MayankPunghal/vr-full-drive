@@ -36,4 +36,11 @@ class ScreenHitTest {
         assertNull(VrRenderer.screenHit(5f, 0f, -1f, w, h, d, 0f))
         assertNull(VrRenderer.screenHit(0f, 2f, -1f, w, h, d, 0.7f))
     }
+
+    @Test fun driftFilterTakesShortWayRound() {
+        // Just below +pi to just above -pi is a small step, not a full turn.
+        val f = VrRenderer.follow(3.1f, -3.1f, 0.5f)
+        assertEquals(Math.PI.toFloat(), kotlin.math.abs(f), 1e-3f)
+        assertEquals(0.5f, VrRenderer.follow(0f, 1f, 0.5f), 1e-6f)
+    }
 }
