@@ -1,0 +1,244 @@
+<div align="center">
+
+# JioDive VR: a big-screen browser for your phone VR headset
+
+**Put your phone in a JioDive (or any Cardboard-style) headset and watch the web on a huge floating screen. Streaming sites, YouTube, any website, and the movies and videos already on your phone.**
+
+[![Latest release](https://img.shields.io/github/v/release/MayankPunghal/vr-full-drive?style=for-the-badge&color=0399cc&labelColor=111111)](https://github.com/MayankPunghal/vr-full-drive/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/MayankPunghal/vr-full-drive/release.yml?style=for-the-badge&label=Build&labelColor=111111)](https://github.com/MayankPunghal/vr-full-drive/actions/workflows/release.yml)
+![Android 10+](https://img.shields.io/badge/Android-10%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white&labelColor=111111)
+![Kotlin](https://img.shields.io/badge/Kotlin-OpenGL_ES-7f52ff?style=for-the-badge&logo=kotlin&logoColor=white&labelColor=111111)
+![Cardboard SDK](https://img.shields.io/badge/VR-Cardboard_SDK-ff6f00?style=for-the-badge&labelColor=111111)
+
+**[⬇ Download the APK](https://github.com/MayankPunghal/vr-full-drive/releases/latest)** &nbsp;·&nbsp; **[⚡ Quick start](#quick-start)** &nbsp;·&nbsp; **[✨ Features](#what-you-get)** &nbsp;·&nbsp; **[🎮 Controls](#controls-in-the-headset)** &nbsp;·&nbsp; **[🛠 Build it yourself](#build-it-yourself)**
+
+</div>
+
+**JioDive VR** turns a phone and a cheap VR headset into a personal theatre. It is a normal web browser on your phone, and with one tap it becomes a curved screen floating in front of you in VR. Look at something and press the headset button to click it. The same page keeps playing when you switch between phone and headset, so you log in and pick what to watch with your thumbs, then put the phone in the headset and keep watching.
+
+> This is a personal project, built for a OnePlus phone in a JioDive headset. It should work with most Cardboard-style headsets and Android 10+ phones, but only the emulator has been tested so far. See [Status](#status).
+
+---
+
+## See it
+
+<table align="center">
+  <tr>
+    <td align="center" valign="top" width="50%"><img src="docs/normal-mode.png" alt="Normal mode: address bar, buttons for Home, Back, Bookmark, PC site, Videos and a large ENTER VR button, and tiles for Netflix, Prime Video, Crunchyroll, JioHotstar and YouTube"><br><b>Normal mode</b><br><sub>A full-screen phone browser. Log in, search, pick what to watch, then tap <b>ENTER VR</b>.</sub></td>
+    <td align="center" valign="top" width="50%"><img src="docs/vr-mode.png" alt="VR mode: the same page on a curved screen, drawn once per eye, with a toolbar of playback and navigation buttons under it"><br><b>VR mode</b><br><sub>The same page on a curved screen, one image per eye, with the gaze dot and toolbar.</sub></td>
+  </tr>
+</table>
+
+<sub>Screenshots from the Android emulator. The FPS counter reads low there because the emulator has no real GPU; on a phone it aims for the panel's full refresh rate.</sub>
+
+---
+
+## What you get
+
+- **A floating screen in VR** that stays put in the room while you look around. Pick **TV**, **Large** or **Theatre** size, or set size, distance and curve yourself.
+- **Click by looking.** A dot follows your gaze; press the headset's button (it taps the screen) to click whatever the dot is on. Optional **dwell click** for the app's own buttons: hold your gaze for a moment and it clicks.
+- **Controls that get out of the way.** In full-screen video the toolbar fades after a second. **Look down** and it comes back.
+- **Streaming sites and YouTube** one tap from Home: Netflix, Prime Video, Crunchyroll, JioHotstar, YouTube, or any address. Per-site **PC site** switch for sites that work better in their desktop version.
+- **Your own videos.** Play a downloaded movie or a clip from your gallery on the big screen. Pick it once; it stays in the **Phone videos** list on Home.
+- **Playback buttons** in VR: play/pause, back and forward 10 seconds, volume, fill-the-screen, scroll, back/forward/home/reload.
+- **Voice search and typing** in English (India) and Hindi. You always see what it heard before it is used, and it refuses to type into password boxes.
+- **High frame rate.** The app asks the phone for its fastest refresh mode in VR and shows the live FPS in the toolbar (green at 85 and above).
+- **Lens calibration** in settings: eye distance, lens distance, vertical position, field of view and two distortion values, saved as your headset profile. No QR code needed.
+- **Recenter** and **Move** the screen any time.
+- **Logins work like a normal browser**, including Android Autofill and your password manager. The app never stores or logs passwords.
+
+---
+
+## Quick start
+
+| | Step |
+|:--:|---|
+| **1** | **Install.** On your phone, open [Releases](https://github.com/MayankPunghal/vr-full-drive/releases/latest), download the `.apk` and open it. Allow installing from your browser when Android asks (once). |
+| **2** | **Set up in normal mode.** Open the app and allow the microphone (used only for voice search). Open the sites you want and log in with the phone's keyboard or Autofill. |
+| **3** | **Go VR.** Start the video, tap **ENTER VR**, put the phone in the headset. Look at things and press the headset button to click. |
+| **4** | **Come back.** Take the phone out and tap **Exit VR** in the top-left corner (or press Back). The page keeps playing. |
+
+Updates install over the old version: download the newer APK from Releases and open it. Your logins and settings stay.
+
+---
+
+## Controls in the headset
+
+| What you want | How |
+|---|---|
+| Click something | Look at it, press the headset button |
+| Show the toolbar in full-screen video | Look down |
+| Pause, skip, volume | Toolbar: ⏯ &nbsp;−10 &nbsp;+10 &nbsp;🔉 &nbsp;🔊 |
+| Make the video fill the screen | ⛶ |
+| Scroll the page | ▲ ▼ |
+| Voice search or typing | 🎤, speak, check the text, then **Search** or **Type into page** |
+| Bring the screen back in front of you | ⚙ → **Recenter** |
+| Put the screen somewhere else | **Move**, turn your head, press the button to drop it |
+| Size, distance, curve, lens settings | ⚙ |
+| Leave VR | Take the phone out, tap **Exit VR** in the corner |
+
+**Exit VR is deliberately outside the VR view.** It sits in the corner of the phone screen, under the headset frame, so a stray click in the headset can never throw you out of VR.
+
+---
+
+## Playing videos from your phone
+
+On Home, tap **Choose a video from phone storage** (or **Videos** in the top bar). Android's own file picker opens, so you can choose from Downloads, your gallery, a USB drive or any storage app. The app does not ask for permission to read all your files; it only gets the videos you pick.
+
+Picked videos are listed under **Phone videos** on Home for next time. Playback uses Media3 ExoPlayer, which handles common formats (MP4, MKV, WebM; H.264, H.265, VP9, AV1 where the phone supports them). In VR, a click toggles play/pause and the toolbar buttons skip and change volume.
+
+---
+
+## About streaming services and DRM
+
+Paid streaming services protect their videos with DRM (Widevine). This app does **not** bypass, strip or weaken DRM, and never will. It uses the phone's normal Android WebView, exactly like any browser.
+
+What that means in practice:
+
+- In **normal mode** these services behave like they do in any Android browser.
+- In **VR mode** the page is drawn onto the 3D screen. Video protected at the hardware level can show as **black** there. That is the platform protecting the content as designed, not a bug to work around.
+- How each service behaves depends on the service and the phone. The app has a built-in test page: **Home → Tools → DRM / playback test page** shows which protection levels your phone supports.
+
+Your own videos, YouTube and other unprotected video always show in VR.
+
+---
+
+## Lens calibration
+
+Every headset is a little different. If the picture looks doubled, blurry at the edges or curved:
+
+1. In VR open **⚙**.
+2. Adjust **IPD** (distance between your eyes, in mm) until the two images merge comfortably.
+3. Adjust **Screen-lens** and **Vertical** until the picture is sharp and centred.
+4. Adjust **k1** / **k2** until straight lines at the edges of the screen look straight.
+
+Changes apply at once and are saved as the headset profile.
+
+---
+
+## Build it yourself
+
+You need [JDK 17](https://adoptium.net) and the Android command-line tools with: platform `android-37.1`, build-tools `37.0.0`, NDK `29.0.14206865` and CMake `3.22.1`. **Android Studio is not required.**
+
+```bash
+git clone https://github.com/MayankPunghal/vr-full-drive.git
+cd vr-full-drive
+echo "sdk.dir=/path/to/Android/Sdk" > local.properties
+./gradlew assembleDebug            # Windows: gradlew.bat assembleDebug
+```
+
+The APK is at `app/build/outputs/apk/debug/app-debug.apk`. Unit tests: `./gradlew testDebugUnitTest`.
+
+On Windows, `.\build.ps1` builds a release APK, installs it on the connected phone and starts it in one command (`.\build.ps1 -Debug -Device emulator-5560` for a debug build on a chosen device).
+
+---
+
+## Automatic releases
+
+Every push to `main` runs [`release.yml`](.github/workflows/release.yml) on GitHub:
+
+1. Runs the unit tests.
+2. Builds a signed release APK. The version is `0.1.<build number>`, so every build installs over the previous one.
+3. Publishes a GitHub Release (`v0.1.N`) with `jiodive-vr-v0.1.N.apk` attached.
+
+Nothing is manual: push, wait a few minutes, download from Releases.
+
+### Signing key
+
+Android only installs an update over an existing app when both were signed with the same key. The workflow reads the key from four repository secrets (**Settings → Secrets and variables → Actions**):
+
+| Secret | Value |
+|---|---|
+| `KEYSTORE_BASE64` | The keystore file, base64-encoded |
+| `SIGNING_STORE_PASSWORD` | Keystore password |
+| `SIGNING_KEY_ALIAS` | Key alias |
+| `SIGNING_KEY_PASSWORD` | Key password |
+
+To use your own key in a fork:
+
+```powershell
+keytool -genkeypair -v -keystore release.jks -alias jiodive -keyalg RSA -keysize 3072 -validity 36500
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("release.jks")) | Set-Clipboard
+```
+
+Paste the clipboard into `KEYSTORE_BASE64` and add the other three. For local release builds, put the same values in a `keystore.properties` file in the project root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); it is git-ignored. Without a key, release builds fall back to the debug key.
+
+**Back up the keystore and its password.** If they are lost, new versions can no longer install over the old app; you would have to uninstall first (losing logins and settings).
+
+---
+
+## How it works
+
+```
+ WebView (the real browser)
+     │  drawn into
+ Virtual display 1920×1080  ──►  SurfaceTexture  ──►  OpenGL: curved screen mesh
+     ▲                                                     │  Cardboard SDK:
+     │  synthetic touch at (u, v)                          │  head tracking, lens
+ Gaze ray ──► hit test on the curved screen ◄── head pose ◄┘  distortion, two eyes
+```
+
+- One `WebView` moves between the phone layout and a virtual display, so the page, login session and playback carry on across mode switches.
+- The virtual display renders into a `SurfaceTexture`, drawn as a curved mesh by OpenGL ES each frame, driven by the display's vsync.
+- Clicks: the gaze ray is intersected with the screen (flat or cylinder, unit tested), and a touch is sent to that point.
+- The VR toolbar, settings and voice panels are ordinary Android views on the same virtual display, so they are clicked the same way as the page.
+
+```
+app/src/main/java/dev/jiodive/vr/
+  MainActivity.kt   browser, normal/VR switching, input, playback, phone videos, settings storage
+  VrRenderer.kt     OpenGL renderer: curved screen, reticle, gaze hit test
+  VrUi.kt           VR toolbar, settings panel, voice panel
+  Support.kt        lens profile, high-refresh mode, device diagnostics
+app/src/main/assets/ home page and DRM test page
+third_party/cardboard/ Google Cardboard SDK (vendored, small patches listed in THIRD_PARTY.md)
+.github/workflows/  automatic release
+```
+
+More detail, design decisions and test results: [NOTES.md](NOTES.md).
+
+---
+
+## Privacy and safety
+
+- No accounts, no analytics, no tracking, no ads. The app talks only to the sites you open.
+- Passwords are never stored or logged by the app, and voice input refuses password fields. Logins happen in normal mode with your keyboard or password manager.
+- Web pages get no access to the app; websites cannot call into it.
+- Web permission requests are denied, except protected-media (DRM) playback, which is allowed only for the site you opened yourself.
+- The microphone is used only while the voice panel is open.
+
+---
+
+## Status
+
+Built and tested on the Android emulator. **Not yet tested on a real phone and headset.**
+
+- [x] Normal mode browser, VR mode with curved screen, head tracking and gaze clicks
+- [x] Toolbar that hides in full-screen video and comes back when you look down
+- [x] Screen presets, move, recenter, lens calibration
+- [x] Voice search and typing (English India, Hindi)
+- [x] Videos from phone storage
+- [x] Automatic signed releases
+- [ ] Real-phone check: frame rate, comfort, heat and battery
+- [ ] Real-phone check: each streaming service in VR
+- [ ] Good default lens values for JioDive
+- [ ] Bluetooth remote / gamepad support
+
+## Troubleshooting
+
+- **The VR picture is tilted or drifting.** Look straight ahead and use ⚙ → **Recenter**. Keep the phone still for a second when entering VR.
+- **The headset button doesn't click.** The button must reach the screen. Check the phone sits fully in the headset; any touch on the screen counts as a click.
+- **A streaming video is black in VR but plays in normal mode.** That is DRM protection, see [About streaming services and DRM](#about-streaming-services-and-drm).
+- **A site looks like a phone site on the big screen.** Tap **PC site** (normal mode) or ⚙ → **Desktop/mobile** (VR) for that site.
+- **Voice does nothing.** Allow the microphone in Android settings, and make sure Google's speech service is installed.
+- **Android blocks the install.** Allow "install unknown apps" for your browser once. If Play Protect asks, choose **More details → Install anyway**.
+
+## Credits
+
+- [Google Cardboard SDK](https://github.com/googlevr/cardboard) (Apache 2.0) for head tracking, lens distortion and stereo rendering.
+- AndroidX, Media3 ExoPlayer, Protocol Buffers. Full list with licences and changes: [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## License
+
+No licence has been chosen yet, so all rights are reserved for now. The third-party code in `third_party/` keeps its own licence.
+
+> JioDive is a trademark of Reliance Jio. Netflix, Prime Video, Crunchyroll, JioHotstar, YouTube and Cardboard are trademarks of their owners. This is an independent personal project, not affiliated with or endorsed by any of them.

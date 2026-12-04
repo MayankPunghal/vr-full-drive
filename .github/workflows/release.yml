@@ -5,6 +5,7 @@ name: Build and release APK
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**']   # docs-only pushes don't make a release
   workflow_dispatch:
 
 permissions:
