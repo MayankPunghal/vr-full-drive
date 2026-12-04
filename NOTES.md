@@ -78,9 +78,14 @@ different key, Android refuses to install an update over the old app.
   recenters with yaw and pitch, never roll (lying down works; edges stay level).
 - Yaw drift: Cardboard's tracker drifts slowly in yaw. The renderer low-pass filters (20 s)
   head-yaw minus the TYPE_ROTATION_VECTOR heading and turns the screen by its change since the
-  last recenter. Skipped when the sensor reports low accuracy or the gaze is steep (|y| > 0.8). Pages scroll
-  (mouse-wheel events at the gaze point, so site scrollers work) when you look at their top or
-  bottom 12% for 0.5 s. Pressing a page text box opens voice typing into it. Home in VR is a fixed one-screen grid sized
+  last recenter. Skipped when the sensor reports low accuracy or the gaze is steep (|y| > 0.8).
+- Scrolling (v0.1.8): looking at page edges to scroll was hard to aim and scrolled pages that
+  should not move (a grey strip under 100vh layouts), so it was removed. The Scroll button arms a
+  grab: the next press puts a touch down at the gaze point, the touch follows the gaze (x2), the
+  next press lifts it. Works on inner scrollers and carousels. Pages overflowing by under 15% of
+  the viewport get html overflow hidden while in VR.
+- Gaze dot hides while watching (full screen or a big playing video) after 2 s of a still head;
+  it returns on a 12 degree move or a press, and that press does not click. Pressing a page text box opens voice typing into it. Home in VR is a fixed one-screen grid sized
   in vh/vw. A press outside an open panel closes it. Screen drag ("Move") was removed.
 - Exit VR is not in the VR view: it is a corner button on the phone screen (top-left in landscape,
   outside the lenses), so it can only be pressed with the phone out of the headset. Back also exits.

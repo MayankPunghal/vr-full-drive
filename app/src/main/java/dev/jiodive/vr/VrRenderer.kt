@@ -44,6 +44,11 @@ class VrRenderer(
     @Volatile var fps = 0
     // Gaze is low: at the bottom fifth of the screen or below it. Brings the controls back.
     @Volatile var lookingDown = false
+    /** False hides the gaze dot (while watching, head still). */
+    @Volatile var reticleVisible = true
+    /** Gaze direction, radians: yaw (left = +) and pitch (up = +). */
+    @Volatile var gazeYaw = 0f
+    @Volatile var gazePitch = 0f
     /** Heading from the phone's rotation-vector sensor (compass + gyro), radians, turning left = +. NaN: none. */
     @Volatile var compassYaw = Float.NaN
     // Head-tracker yaw minus compass yaw, smoothed. The head tracker drifts slowly in yaw; the compass
@@ -148,6 +153,7 @@ class VrRenderer(
             Matrix.invertM(invModel, 0, model, 0)
         }
         hitTest(dx, dy, dz)
+        gazeYaw = headYaw; gazePitch = kotlin.math.asin(dy.coerceIn(-1f, 1f))
 
         frames++
         val now = SystemClock.uptimeMillis()
@@ -187,6 +193,7 @@ class VrRenderer(
         GLES20.glDisableVertexAttribArray(aUv)
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0)
 
+        if (!reticleVisible) return
         // Reticle: head-locked, placed on the screen surface so the eyes converge on it.
         val d = if (hitOk) hitDistance * 0.98f else distance
         val s = d * 0.027f // quad holds the dot and the larger progress ring

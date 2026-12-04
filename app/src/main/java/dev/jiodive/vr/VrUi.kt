@@ -68,8 +68,6 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
     val controlsVisible get() = bar.visibility == View.VISIBLE
     val panelOpen get() = listOf(settings, lens, voice).any { it.visibility == View.VISIBLE }
 
-    /** Bottom of the page area in screen pixels (the page stops above the bar while browsing). */
-    val pageBottom get() = if (watching) root.height else root.height - BAR_SPACE
 
     fun setFps(fps: Int) {
         val t = "$fps fps"
@@ -78,6 +76,9 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
             fpsLabel.setTextColor(if (fps >= 85) Color.rgb(120, 230, 140) else Color.rgb(255, 170, 60))
         }
     }
+
+    /** A standing instruction above the bar (empty clears it). */
+    fun say(text: String) { hint.text = text }
 
     fun showControls() { bar.visibility = View.VISIBLE }
     fun hideControls() { bar.visibility = View.INVISIBLE; hint.text = "" }
@@ -132,6 +133,7 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
         set(browseSet,
             Triple(R.drawable.ic_back, "Back") { a.back() },
             Triple(R.drawable.ic_home, "Home") { closePanels(); a.home() },
+            Triple(R.drawable.ic_scroll, "Scroll: grab the page and move your head") { closePanels(); a.armScroll() },
             Triple(R.drawable.ic_fullscreen, "Fill screen with the video") { a.toggleVideoFill() },
             Triple(R.drawable.ic_mic, "Voice") { if (voice.visibility == View.VISIBLE) closePanels() else a.focusKind { openVoice(intoPage = it == "text") } },
             Triple(R.drawable.ic_settings, "Settings") { val show = settings.visibility != View.VISIBLE; closePanels(); if (show) settings.visibility = View.VISIBLE },

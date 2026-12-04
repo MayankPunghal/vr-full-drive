@@ -36,8 +36,8 @@
 ## What you get
 
 - **A floating screen in VR** that stays put in the room while you look around. Pick **TV**, **Large** or **Theatre** size, or set size, distance and curve yourself.
-- **Point and press.** A dot follows your gaze and the app's buttons light up under it; press the headset's button (it taps the screen) to click it. Home and every panel fit on one screen, so nothing needs scrolling; on web pages, look at the top or bottom edge to scroll. Optional **dwell click** for the app's own buttons: hold your gaze for a moment and it clicks.
-- **Five buttons, not fifteen.** Browsing: back, home, fill screen, voice, settings. In full-screen video the bar swaps to playback buttons, fades after a second and comes back when you **look down**.
+- **Point and press.** A dot follows your gaze and the app's buttons light up under it; press the headset's button (it taps the screen) to click it. Home and every panel fit on one screen, so nothing needs scrolling. To scroll a web page, press **Scroll**, look at the content, press to grab it, move your head to drag it, and press again to let go; rows and carousels drag sideways the same way. While a video plays the dot hides once your head is still, and comes back when you turn your head about 12° or press (that press only brings the dot back). Optional **dwell click** for the app's own buttons: hold your gaze for a moment and it clicks.
+- **Six buttons, not fifteen.** Browsing: back, home, scroll, fill screen, voice, settings. In full-screen video the bar swaps to playback buttons, fades after a second and comes back when you **look down**.
 - **Streaming sites and YouTube** one tap from Home: Netflix, Prime Video, Crunchyroll, JioHotstar, YouTube, or any address. Streaming sites open on their desktop version (their phone sites only say "use the app"); switch any site with ⋮ → **Desktop site**.
 - **Your own videos.** Play a downloaded movie or a clip from your gallery on the big screen. Pick it once; it stays in the **Phone videos** list on Home.
 - **Playback buttons** in full-screen video: exit full screen, back and forward 10 seconds, play/pause, volume.
@@ -70,7 +70,7 @@ Updates install over the old version: download the newer APK from Releases and o
 | Show the buttons in full-screen video | Look down |
 | Pause, skip, volume | The bar under full-screen video |
 | Make the video fill the screen | The full-screen button in the bar |
-| Scroll a web page | Look at its top or bottom edge |
+| Scroll a web page | **Scroll**, look at the content, press to grab, move your head, press to let go |
 | Close a panel | Press anywhere outside it |
 | Type into a page's search box | Press the box, speak; **Enter** submits |
 | Search the web by voice | Microphone button or the **Search** tile on Home, speak, then **Search** |

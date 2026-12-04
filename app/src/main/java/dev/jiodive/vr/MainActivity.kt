@@ -390,8 +390,11 @@ class MainActivity : AppCompatActivity() {
         var lastControlsSeen = SystemClock.uptimeMillis()
         var pressStart = 0L; var pressLong = false
         var hoverX = -1f; var hoverY = -1f
-        var edgeSince = 0L
         var pageVideo = false; var lastVideoPoll = 0L
+        // Scroll by grabbing: armed by the Scroll button, then a press grabs the page, the head drags it.
+        var grabArmed = false; var grabbing = false; var grabDown = 0L
+        var grabX0 = 0f; var grabY0 = 0f; var gazeX0 = 0f; var gazeY0 = 0f; var grabX = 0f; var grabY = 0f
+        var dotYaw = 0f; var dotPitch = 0f; var dotStill = 0L; var pressRevealed = false
 
         fun onTexture(st: SurfaceTexture) {
             if (vr !== this) return
@@ -465,11 +468,16 @@ class MainActivity : AppCompatActivity() {
                     MotionEvent.ACTION_DOWN -> {
                         val b = exitButton
                         if (ev.x >= b.left && ev.x <= b.right && ev.y >= b.top && ev.y <= b.bottom) exitVr()
-                        else { s.pressStart = SystemClock.uptimeMillis(); s.pressLong = false }
+                        else {
+                            s.pressStart = SystemClock.uptimeMillis(); s.pressLong = false
+                            // A press while the gaze dot is hidden only brings the dot back; it does not click.
+                            s.pressRevealed = !s.renderer.reticleVisible
+                            s.renderer.reticleVisible = true
+                        }
                     }
                     MotionEvent.ACTION_UP -> {
                         val held = SystemClock.uptimeMillis() - s.pressStart
-                        if (s.pressStart != 0L && !s.pressLong && held < TAP_MS) onHeadsetTap()
+                        if (s.pressStart != 0L && !s.pressLong && !s.pressRevealed && held < TAP_MS) onHeadsetTap()
                         s.pressStart = 0L
                     }
                     MotionEvent.ACTION_CANCEL -> s.pressStart = 0L
@@ -518,8 +526,19 @@ class MainActivity : AppCompatActivity() {
         if (!r.hitOk) return
         val x = r.hitU * VD_W; val y = r.hitV * VD_H
         // With a panel open, a press anywhere outside it closes the panel instead of clicking the page.
-        if (ui.isOverControls(x, y)) { click(x, y); return }
+        if (s.grabbing) {
+            inject(ui.root, MotionEvent.ACTION_UP, s.grabX, s.grabY, s.grabDown)
+            s.grabbing = false; ui.say(""); return
+        }
+        if (ui.isOverControls(x, y)) { s.grabArmed = false; ui.say(""); click(x, y); return }
         if (ui.panelOpen) { ui.closePanels(); return }
+        if (s.grabArmed) {
+            s.grabArmed = false; s.grabbing = true; s.grabDown = SystemClock.uptimeMillis()
+            s.grabX0 = x; s.grabY0 = y; s.gazeX0 = x; s.gazeY0 = y; s.grabX = x; s.grabY = y
+            inject(ui.root, MotionEvent.ACTION_DOWN, x, y, s.grabDown)
+            ui.say("Move your head to scroll. Press to let go.")
+            return
+        }
         click(x, y)
         // Pressed a text box on the page: there is no keyboard in VR, so open voice typing for it.
         web.postDelayed({
@@ -538,6 +557,9 @@ class MainActivity : AppCompatActivity() {
                     "if((e.type||'').toLowerCase()==='password')return 'password';" +
                     "return (e.isContentEditable||/^(INPUT|TEXTAREA)$/.test(e.tagName))&&!/^(button|submit|checkbox|radio|range|file|color)$/i.test(e.type||'')?'text':''})()"
     ) { done(it.trim('"')) }
+
+    /** Scroll button: the next press on the page grabs it. */
+    fun armScroll() { vr?.let { it.grabArmed = true; it.ui?.say("Look at what to scroll and press to grab it.") } }
 
     fun leaveFull() { if (videoFill) toggleVideoFill() else back() }
 
@@ -564,16 +586,6 @@ class MainActivity : AppCompatActivity() {
         ev.recycle()
     }
 
-    /** Mouse-wheel scroll at the gaze point. Chromium scrolls whatever is under it, as with a mouse. */
-    private fun wheel(target: View, x: Float, y: Float, notches: Float) {
-        val now = SystemClock.uptimeMillis()
-        val p = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE }
-        val c = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; setAxisValue(MotionEvent.AXIS_VSCROLL, notches) }
-        val ev = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, arrayOf(p), arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
-        target.dispatchGenericMotionEvent(ev)
-        ev.recycle()
-    }
-
     /** Per-frame UI-thread work while in VR: dwell clicks, auto-hide, FPS label. */
     private val tick = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
@@ -593,12 +605,27 @@ class MainActivity : AppCompatActivity() {
             // A big video playing inside the page also hides the bar, like full screen does.
             if (now - s.lastVideoPoll > 1000) {
                 s.lastVideoPoll = now
-                web.evaluateJavascript("(function(){var v=$BIGGEST_VIDEO;return !!(v&&!v.paused&&v.clientWidth>innerWidth*0.6)})()") { s.pageVideo = it == "true" }
+                // Also: a page that overflows by only a sliver (a strip under an app-like 100vh layout) is
+                // locked, so looking at its bottom edge cannot scroll that strip into view.
+                web.evaluateJavascript(
+                    "(function(){var e=document.scrollingElement||document.documentElement,o=e.scrollHeight-innerHeight;" +
+                        "if(o>0&&o<innerHeight*0.15&&!window.__jdLock){window.__jdLock=1;document.documentElement.style.setProperty('overflow','hidden','important');e.scrollTop=0}" +
+                        "var v=$BIGGEST_VIDEO;if(!v||v.clientWidth<=innerWidth*0.6)return '';return v.paused?'paused':'playing'})()"
+                ) { s.pageVideo = it == "\"playing\"" }
             }
             val overControls = r.hitOk && ui.isOverControls(x, y)
             if (!(fullView || s.pageVideo) || ui.panelOpen || r.lookingDown || overControls) s.lastControlsSeen = now
             if (now - s.lastControlsSeen > 1200) { if (ui.controlsVisible) ui.hideControls() }
             else if (!ui.controlsVisible) ui.showControls()
+
+            // Gaze dot: while watching, it hides after the head has been still for 2 s, and comes back on a
+            // real head move (more than 12 degrees, e.g. towards the bar or a corner) or a button press.
+            val moved = kotlin.math.hypot(VrRenderer.wrap(r.gazeYaw - s.dotYaw), r.gazePitch - s.dotPitch)
+            val watching = fullView || s.pageVideo
+            val wake = !watching || ui.panelOpen || s.pressStart != 0L || s.grabbing ||
+                (if (r.reticleVisible) moved > DOT_STILL_RAD else moved > DOT_WAKE_RAD)
+            if (wake) { r.reticleVisible = true; s.dotYaw = r.gazeYaw; s.dotPitch = r.gazePitch; s.dotStill = now }
+            else if (r.reticleVisible && now - s.dotStill > DOT_HIDE_MS) r.reticleVisible = false
 
             // Gaze hover lights up our buttons (and the tiles on our own Home). Web pages get no mouse:
             // a pointer that never rests keeps their video controls on screen and closes their hover
@@ -610,17 +637,14 @@ class MainActivity : AppCompatActivity() {
                 }
             } else if (s.hoverX >= 0) { hover(ui.root, MotionEvent.ACTION_HOVER_EXIT, s.hoverX, s.hoverY); s.hoverX = -1f; s.hoverY = -1f }
 
-            // Look at the top or bottom edge of a page (not at our controls) for 0.5 s to scroll it.
-            val pageH = ui.pageBottom.toFloat()
-            val edge = when {
-                !r.hitOk || fullView || s.pageVideo || ui.panelOpen || overControls || y > pageH -> 0
-                y < pageH * EDGE -> -1
-                y > pageH * (1 - EDGE) -> 1
-                else -> 0
+            // Grabbed: the touch point follows the gaze (amplified), so the page drags with the head.
+            if (s.grabbing && r.hitOk) {
+                val tx = s.grabX0 + (x - s.gazeX0) * DRAG_GAIN; val ty = s.grabY0 + (y - s.gazeY0) * DRAG_GAIN
+                if (kotlin.math.abs(tx - s.grabX) + kotlin.math.abs(ty - s.grabY) > 1f) {
+                    s.grabX = tx; s.grabY = ty
+                    inject(ui.root, MotionEvent.ACTION_MOVE, tx, ty, s.grabDown)
+                }
             }
-            if (edge == 0) s.edgeSince = 0L else if (s.edgeSince == 0L) s.edgeSince = now
-            // Wheel notches each frame: up is positive. Small steps every frame read as a smooth scroll.
-            if (edge != 0 && now - s.edgeSince > 500) wheel(ui.root, x, y, -edge * WHEEL_PER_FRAME)
 
             // Dwell-to-click, only on our own controls (never on the page or video).
             if (prefs.dwell && overControls && ui.controlsVisible) {
@@ -799,9 +823,11 @@ class MainActivity : AppCompatActivity() {
         const val VD_DPI = 240
         const val DWELL_MS = 1200L
         const val TAP_MS = 600L          // a press shorter than this is a click
+        const val DOT_HIDE_MS = 2000L       // head still this long while watching: hide the gaze dot
+        const val DOT_STILL_RAD = 0.035f    // ~2 degrees: smaller moves count as still
+        const val DOT_WAKE_RAD = 0.21f      // ~12 degrees: a move this big brings the dot back
         const val RECENTER_MS = 3000L    // hold this long to recenter
-        const val EDGE = 0.12f           // top/bottom share of the page that scrolls when looked at
-        const val WHEEL_PER_FRAME = 0.04f // mouse-wheel notches per frame while scrolling
+        const val DRAG_GAIN = 2f         // page drag per unit of head movement while grabbed
 
         // Phone-mode colours.
         val C_BAR = Color.rgb(14, 14, 18)
