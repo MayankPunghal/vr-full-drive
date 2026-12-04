@@ -31,7 +31,9 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
+            // JioDive: off. Minifying the library alone strips CardboardView (unused inside the
+            // library), so the app crashed with NoClassDefFoundError on Enter VR in release.
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
