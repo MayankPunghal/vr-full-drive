@@ -13,7 +13,7 @@
 
     <application
         android:label="JioDive VR"
-        android:icon="@android:drawable/ic_menu_view"
+        android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.JioDive"
         android:hardwareAccelerated="true"
         android:largeHeap="true">

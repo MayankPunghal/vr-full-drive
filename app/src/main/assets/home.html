@@ -5,76 +5,121 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Home</title>
 <style>
-  :root { color-scheme: dark; }
-  body { margin: 0; background: #08080b; color: #e8e8ee; font: 16px/1.4 system-ui, sans-serif; }
-  main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 140px; }
-  form { display: flex; gap: 10px; margin-bottom: 28px; }
-  input { flex: 1; font-size: 20px; padding: 14px 16px; border-radius: 12px; border: 1px solid #333; background: #15151b; color: #fff; }
-  button { font-size: 18px; padding: 0 22px; border-radius: 12px; border: 0; background: #0096c8; color: #fff; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
-  .tile { display: flex; align-items: center; justify-content: center; height: 120px; border-radius: 18px;
-          color: #fff; text-decoration: none; font-size: 30px; font-weight: 700; }
-  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #a8a8b4; font-weight: 600; margin: 34px 0 10px; }
-  input::placeholder { color: #8e8e9a; }
-  ul { list-style: none; padding: 0; margin: 0; }
-  li { display: flex; gap: 10px; align-items: center; border-bottom: 1px solid #1d1d24; }
-  li a { flex: 1; color: #cfe8ff; text-decoration: none; padding: 16px 4px; font-size: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  li a.x { flex: 0; color: #a4a4ae; padding: 16px; }
-  .muted { color: #8e8e9a; }
+  :root { color-scheme: dark; --bg: #0b0b0f; --card: #16161c; --line: #24242c; --text: #ececf2; --muted: #8c8c9a; --accent: #0a8fcf; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+  main { max-width: 1120px; margin: 0 auto; padding: 0 16px 48px; }
+  .vr main { padding-top: 20px; }
+  a { color: inherit; text-decoration: none; }
+
+  form { display: none; }
+  .vr form { display: flex; }
+  form { gap: 8px; margin: 4px 0 24px; }
+  input { flex: 1; min-width: 0; font: inherit; font-size: 17px; height: 52px; padding: 0 18px; border-radius: 26px;
+          border: 1px solid var(--line); background: var(--card); color: var(--text); outline: none; }
+  input:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--muted); }
+  button { flex: none; font: inherit; font-weight: 600; height: 52px; padding: 0 22px; border-radius: 26px; border: 0; background: var(--accent); color: #fff; }
+
+  h2 { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 28px 4px 10px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .tile { position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 92px; padding: 14px 16px;
+          border-radius: 16px; overflow: hidden; background: var(--c); }
+  .tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.14), rgba(0,0,0,.18)); }
+  .tile b { position: relative; z-index: 1; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+  .tile span { position: relative; z-index: 1; font-size: 12px; opacity: .92; }
+  .tile:active { transform: scale(.98); }
+  .tile:last-child:nth-child(odd) { grid-column: span 2; }
+
+  .list { background: var(--card); border-radius: 16px; overflow: hidden; }
+  .row { display: flex; align-items: center; min-height: 56px; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row a.main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+  .row .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .row a.x { flex: none; padding: 14px 18px; color: var(--muted); font-size: 18px; }
+  .ico { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: #23232c; font-size: 15px; }
+  .ico.accent { background: var(--accent); }
+  .empty { padding: 16px; color: var(--muted); font-size: 15px; }
+
+  /* Wide screens, including the 1280x720 VR screen: bigger targets for gaze clicks. */
+  @media (min-width: 720px) {
+    main { padding: 32px 40px 64px; }
+    .tiles { grid-template-columns: repeat(5, 1fr); gap: 16px; }
+    .tile:last-child:nth-child(odd) { grid-column: auto; }
+    .tile { height: 140px; padding: 18px 20px; }
+    .tile b { font-size: 24px; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+    .row { min-height: 64px; }
+  }
 </style>
 </head>
 <body>
 <main>
   <form onsubmit="go(event)">
-    <input id="q" type="search" placeholder="Search or type an address" autocomplete="off">
+    <input id="q" type="search" placeholder="Search or type a web address" autocomplete="off" enterkeyhint="go">
     <button>Go</button>
   </form>
+
+  <h2>Watch</h2>
   <div class="tiles">
-    <a class="tile" style="background:#b00610" href="https://www.netflix.com/browse">Netflix</a>
-    <a class="tile" style="background:#0b6fc7" href="https://www.primevideo.com/">Prime Video</a>
-    <a class="tile" style="background:#c85a12" href="https://www.crunchyroll.com/">Crunchyroll</a>
-    <a class="tile" style="background:#1f3a8a" href="https://www.hotstar.com/in">JioHotstar</a>
-    <a class="tile" style="background:#e00000" href="https://www.youtube.com/">YouTube</a>
+    <a class="tile" style="--c:#b20710" href="https://www.netflix.com/browse"><b>Netflix</b><span>netflix.com</span></a>
+    <a class="tile" style="--c:#0c6cbc" href="https://www.primevideo.com/"><b>Prime Video</b><span>primevideo.com</span></a>
+    <a class="tile" style="--c:#b3530b" href="https://www.crunchyroll.com/"><b>Crunchyroll</b><span>crunchyroll.com</span></a>
+    <a class="tile" style="--c:#1d3c96" href="https://www.hotstar.com/in"><b>JioHotstar</b><span>hotstar.com</span></a>
+    <a class="tile" style="--c:#d40000" href="https://www.youtube.com/"><b>YouTube</b><span>youtube.com</span></a>
   </div>
-  <h2>Phone videos</h2>
-  <ul id="vids"><li><a href="jiodive://videos">Choose a video from phone storage…</a></li></ul>
-  <h2>Bookmarks</h2>
-  <ul id="bm"><li class="muted">None yet. Use ☆ to add the current page.</li></ul>
+
+  <div class="cols">
+    <section>
+      <h2>Phone videos</h2>
+      <div class="list" id="vids">
+        <div class="row"><a class="main" href="jiodive://videos"><span class="ico accent">＋</span><span class="t">Open a video from your phone</span></a></div>
+      </div>
+    </section>
+    <section>
+      <h2>Bookmarks</h2>
+      <div class="list" id="bm"><div class="empty">Nothing saved yet. Use ⋮ → Bookmark this page.</div></div>
+    </section>
+  </div>
+
   <h2>Tools</h2>
-  <ul><li><a href="jiodive://diag">DRM / playback test page</a></li></ul>
+  <div class="list"><div class="row"><a class="main" href="jiodive://diag"><span class="ico">✓</span><span class="t">Playback and DRM test page</span></a></div></div>
 </main>
 <script>
+// The search box is only needed in VR; on the phone the app has its own address bar.
+function setVr(on) { document.documentElement.classList.toggle("vr", on); }
 function go(e) {
   e.preventDefault();
   var t = document.getElementById('q').value.trim();
   if (!t) return;
-  var url = /^https?:\/\//.test(t) ? t : (t.indexOf(' ') < 0 && t.indexOf('.') > 0 ? 'https://' + t
+  location.href = /^https?:\/\//.test(t) ? t : (t.indexOf(' ') < 0 && t.indexOf('.') > 0 ? 'https://' + t
             : 'https://www.google.com/search?q=' + encodeURIComponent(t));
-  location.href = url;
+}
+function row(icon, title, href, removeHref) {
+  var r = document.createElement('div'); r.className = 'row';
+  var a = document.createElement('a'); a.className = 'main'; a.href = href;
+  var i = document.createElement('span'); i.className = 'ico'; i.textContent = icon;
+  var t = document.createElement('span'); t.className = 't'; t.textContent = title;
+  a.appendChild(i); a.appendChild(t); r.appendChild(a);
+  var x = document.createElement('a'); x.className = 'x'; x.textContent = '✕'; x.href = removeHref;
+  x.setAttribute('aria-label', 'Remove'); r.appendChild(x);
+  return r;
 }
 // Called by the app with recently played phone videos (newest first).
 function renderVideos(list) {
-  var ul = document.getElementById('vids');
+  var box = document.getElementById('vids');
   list.forEach(function (v) {
-    var li = document.createElement('li');
-    var a = document.createElement('a'); a.textContent = '▶ ' + v.title;
-    a.href = 'jiodive://play?u=' + encodeURIComponent(v.url);
-    var x = document.createElement('a'); x.className = 'x'; x.textContent = '✕';
-    x.href = 'jiodive://remove-video?u=' + encodeURIComponent(v.url);
-    li.appendChild(a); li.appendChild(x); ul.appendChild(li);
+    box.appendChild(row('▶', v.title, 'jiodive://play?u=' + encodeURIComponent(v.url), 'jiodive://remove-video?u=' + encodeURIComponent(v.url)));
   });
 }
 // Called by the app after load with the saved bookmarks.
 function renderBookmarks(list) {
-  var ul = document.getElementById('bm');
   if (!list.length) return;
-  ul.textContent = '';
+  var box = document.getElementById('bm'); box.textContent = '';
   list.forEach(function (b) {
-    var li = document.createElement('li');
-    var a = document.createElement('a'); a.href = b.url; a.textContent = b.title || b.url;
-    var x = document.createElement('a'); x.className = 'x'; x.textContent = '✕';
-    x.href = 'jiodive://remove-bookmark?u=' + encodeURIComponent(b.url);
-    li.appendChild(a); li.appendChild(x); ul.appendChild(li);
+    var host = ''; try { host = new URL(b.url).hostname.replace(/^www\./, ''); } catch (e) {}
+    box.appendChild(row((host[0] || '•').toUpperCase(), b.title || b.url, b.url, 'jiodive://remove-bookmark?u=' + encodeURIComponent(b.url)));
   });
 }
 </script>

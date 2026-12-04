@@ -35,11 +35,19 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.util.TypedValue
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.widget.PopupMenu
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.media3.common.MediaItem
@@ -74,6 +82,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
         prefs = Prefs(this)
         assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -83,6 +92,7 @@ class MainActivity : AppCompatActivity() {
         buildNormalUi()
         setContentView(normalRoot)
         go(intent?.dataString ?: HOME)
+        CrashLog.takePending(this)?.let { CrashLog.show(this, "JioDive VR stopped last time", it) }
         // Ask for the mic here, in normal mode: a system dialog cannot be seen inside the headset.
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
@@ -141,16 +151,27 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) { videoFill = false }
 
+            override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                // Only real pages: a blocked intent:// or app link must not show in the address bar.
+                if (url.startsWith("http")) pageUrl = if (url.startsWith(ASSET_ORIGIN)) "" else url
+                if (!address.hasFocus()) showAddress(false)
+                updateNav()
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
-                if (vr == null) address.setText(if (url.startsWith(ASSET_ORIGIN)) "" else url)
                 when (url) {
-                    HOME -> view.evaluateJavascript("renderBookmarks(${prefs.bookmarksJson()});renderVideos(${prefs.videosJson()})", null)
+                    HOME -> view.evaluateJavascript("renderBookmarks(${prefs.bookmarksJson()});renderVideos(${prefs.videosJson()});setVr(${vr != null})", null)
                     DIAG -> view.evaluateJavascript("setNative(${Diagnostics.nativeInfo(this@MainActivity)})", null)
                 }
             }
         }
 
         webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView, p: Int) {
+                this@MainActivity.progress.progress = p
+                this@MainActivity.progress.visibility = if (p in 1..99) View.VISIBLE else View.INVISIBLE
+            }
+
             override fun onPermissionRequest(request: PermissionRequest) {
                 // Protected media (DRM) only for the site the user opened at top level; nothing else.
                 val top = Uri.parse(web.url ?: "").host
@@ -223,44 +244,105 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------------------------------------------------------- normal mode UI
 
+    private lateinit var progress: ProgressBar
+    private lateinit var backBtn: View
+    private lateinit var fwdBtn: View
+    private var pageUrl = ""   // last real page (http/https); "" on our own pages
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun pill(color: Int, radiusDp: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radiusDp).toFloat() }
+
+    /** Phone layout: address on top, navigation and Enter VR at the bottom where the thumb is. */
     private fun buildNormalUi() {
         address = EditText(this).apply {
-            hint = "Search or address"
-            setSingleLine()
+            hint = "Search or type a web address"
+            setTextColor(Color.WHITE); setHintTextColor(C_MUTED); textSize = 15f
+            background = pill(C_FIELD, 22); setPadding(dp(18), 0, dp(18), 0)
+            setSingleLine(); setSelectAllOnFocus(true)
             imeOptions = EditorInfo.IME_ACTION_GO
-            inputType = EditorInfo.TYPE_TEXT_VARIATION_URI
-            setOnEditorActionListener { _, _, _ -> go(text.toString()); hideIme(); true }
+            inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_URI
+            setOnFocusChangeListener { _, focused -> showAddress(focused) }
+            setOnEditorActionListener { v, _, _ -> go(text.toString()); v.clearFocus(); hideIme(); true }
         }
-        fun btn(label: String, onClick: () -> Unit) = Button(this).apply {
-            text = label; isAllCaps = false; setOnClickListener { onClick() }
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; visibility = View.INVISIBLE
+            progressTintList = ColorStateList.valueOf(C_ACCENT)
+            progressBackgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
         }
-        val vrButton = btn("ENTER VR") { enterVr() }.apply {
-            setBackgroundColor(Color.rgb(0, 150, 200)); setTextColor(Color.WHITE); textSize = 18f
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), 0)
+            addView(address, MATCH_PARENT, dp(44))
+            addView(progress, LinearLayout.LayoutParams(MATCH_PARENT, dp(3)).apply { topMargin = dp(5) })
         }
-        val buttons = LinearLayout(this).apply {
+
+        val ripple = TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, it, true) }.resourceId
+        fun icon(res: Int, desc: String, onClick: (View) -> Unit) = ImageButton(this).apply {
+            setImageResource(res); contentDescription = desc; tooltipText = desc
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            setBackgroundResource(ripple)
+            setOnClickListener(onClick)
+        }
+        backBtn = icon(R.drawable.ic_back, "Back") { if (web.canGoBack()) web.goBack() }
+        fwdBtn = icon(R.drawable.ic_forward, "Forward") { if (web.canGoForward()) web.goForward() }
+        val vrButton = TextView(this).apply {
+            text = "Enter VR"; textSize = 15f; setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            gravity = Gravity.CENTER; setPadding(dp(16), 0, dp(20), 0)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_vr, 0, 0, 0)
+            compoundDrawablePadding = dp(8); compoundDrawableTintList = ColorStateList.valueOf(Color.WHITE)
+            background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), pill(C_ACCENT, 22), null)
+            isClickable = true; isFocusable = true
+            setOnClickListener { enterVr() }
+        }
+        val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            val lp = { LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f) }
-            addView(btn("⌂") { go(HOME) }, lp())
-            addView(btn("◀") { if (web.canGoBack()) web.goBack() }, lp())
-            addView(btn("☆") { bookmarkCurrent() }, lp())
-            addView(btn("PC site") { toggleDesktop() }, lp())
-            addView(btn("Videos") { pickVideo.launch(arrayOf("video/*")) }, lp())
-            addView(vrButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
-        }
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(20, 20, 24))
-            addView(address, MATCH_PARENT, WRAP_CONTENT)
-            addView(buttons, MATCH_PARENT, WRAP_CONTENT)
+            setPadding(dp(4), dp(6), dp(12), dp(6))
+            val lp = { LinearLayout.LayoutParams(0, dp(48), 1f) }
+            addView(backBtn, lp())
+            addView(fwdBtn, lp())
+            addView(icon(R.drawable.ic_home, "Home") { go(HOME) }, lp())
+            addView(icon(R.drawable.ic_videos, "Phone videos") { pickVideo.launch(arrayOf("video/*")) }, lp())
+            addView(icon(R.drawable.ic_more, "More") { showMenu(it) }, lp())
+            addView(vrButton, LinearLayout.LayoutParams(WRAP_CONTENT, dp(44)).apply { marginStart = dp(6) })
         }
         normalSlot = FrameLayout(this).apply { addView(browserFrame, MATCH_PARENT, MATCH_PARENT) }
         normalRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
-            addView(bar, MATCH_PARENT, WRAP_CONTENT)
+            setBackgroundColor(C_BAR)
+            addView(top, MATCH_PARENT, WRAP_CONTENT)
             addView(normalSlot, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(View(context).apply { setBackgroundColor(C_LINE) }, MATCH_PARENT, 1)
+            addView(bottom, MATCH_PARENT, WRAP_CONTENT)
         }
+        updateNav()
+    }
+
+    /** Full address while editing; just the site name otherwise. */
+    private fun showAddress(editing: Boolean) {
+        val host = Uri.parse(pageUrl).host?.removePrefix("www.")
+        address.setText(if (editing || host == null) pageUrl else host)
+        if (editing) address.selectAll()
+    }
+
+    private fun updateNav() {
+        backBtn.alpha = if (web.canGoBack()) 1f else 0.35f
+        fwdBtn.alpha = if (web.canGoForward()) 1f else 0.35f
+    }
+
+    private fun showMenu(anchor: View) = PopupMenu(this, anchor).apply {
+        val host = Uri.parse(pageUrl).host
+        menu.add(0, 1, 0, "Reload")
+        menu.add(0, 2, 0, "Bookmark this page").isEnabled = host != null
+        menu.add(0, 3, 0, "Desktop site").apply { isCheckable = true; isChecked = host?.let(prefs::isDesktop) == true; isEnabled = host != null }
+        menu.add(0, 4, 0, "Playback test page")
+        setOnMenuItemClickListener {
+            when (it.itemId) { 1 -> web.reload(); 2 -> bookmarkCurrent(); 3 -> toggleDesktop(); 4 -> web.loadUrl(DIAG) }
+            true
+        }
+        show()
     }
 
     private fun immersive(on: Boolean) {
@@ -291,6 +373,10 @@ class MainActivity : AppCompatActivity() {
 
         fun onTexture(st: SurfaceTexture) {
             if (vr !== this) return
+            try { startScreen(st) } catch (t: Throwable) { vrFailed(t) }
+        }
+
+        private fun startScreen(st: SurfaceTexture) {
             val s = Surface(st).also { surface = it }
             val dm = getSystemService(DisplayManager::class.java)
             val vd = dm.createVirtualDisplay(
@@ -313,6 +399,17 @@ class MainActivity : AppCompatActivity() {
 
     fun enterVr() {
         if (vr != null) return
+        try { startVr() } catch (t: Throwable) { vrFailed(t) }
+    }
+
+    /** VR could not start: go back to the phone layout and show what failed instead of crashing. */
+    private fun vrFailed(t: Throwable) {
+        android.util.Log.e("JioDive", "VR failed", t)
+        runCatching { exitVr() }.onFailure { setContentView(normalRoot) }
+        CrashLog.show(this, "VR mode could not start", CrashLog.report(this, t, "VR start failed"))
+    }
+
+    private fun startVr() {
         hideIme()
         val s = VrSession()
         vr = s
@@ -349,6 +446,7 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
         }
+        if (web.url == HOME) js("setVr(true)")
         container.addView(s.cardboard, MATCH_PARENT, MATCH_PARENT)
         container.addView(exitButton, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.START))
         setContentView(container)
@@ -369,7 +467,8 @@ class MainActivity : AppCompatActivity() {
         s.cardboard.onDestroy()
         normalSlot.addView(browserFrame, MATCH_PARENT, MATCH_PARENT)
         setContentView(normalRoot)
-        address.setText(web.url?.takeUnless { it.startsWith(ASSET_ORIGIN) } ?: "")
+        showAddress(false); updateNav()
+        if (web.url == HOME) js("setVr(false)")
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.attributes = window.attributes.apply { preferredDisplayModeId = 0 }
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -575,6 +674,13 @@ class MainActivity : AppCompatActivity() {
         const val VD_DPI = 240
         const val DWELL_MS = 1200L
 
+        // Phone-mode colours.
+        val C_BAR = Color.rgb(14, 14, 18)
+        val C_FIELD = Color.rgb(32, 32, 40)
+        val C_LINE = Color.rgb(38, 38, 46)
+        val C_MUTED = Color.rgb(140, 140, 154)
+        val C_ACCENT = Color.rgb(10, 143, 207)
+
         const val BIGGEST_VIDEO =
             "[].slice.call(document.querySelectorAll('video')).sort(function(a,b){return b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight})[0]"
     }
@@ -603,9 +709,11 @@ class Prefs(c: Context) {
         .putFloat("k1", k1).putFloat("k2", k2).putFloat("fov", fov)
         .apply()
 
-    fun isDesktop(host: String) = host in (sp.getStringSet("desktop", emptySet())!!)
+    // Streaming sites refuse to play on their phone sites ("use the app"), so they start on the desktop site.
+    private val defaultDesktop = setOf("www.netflix.com", "www.primevideo.com", "www.crunchyroll.com", "www.hotstar.com")
+    fun isDesktop(host: String) = host in (sp.getStringSet("desktop", defaultDesktop)!!)
     fun setDesktop(host: String, on: Boolean) {
-        val s = sp.getStringSet("desktop", emptySet())!!.toMutableSet()
+        val s = sp.getStringSet("desktop", defaultDesktop)!!.toMutableSet()
         if (on) s += host else s -= host
         sp.edit().putStringSet("desktop", s).apply()
     }

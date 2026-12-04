@@ -113,6 +113,11 @@ Per-service table (to fill on the phone, you log in yourself):
 - Emulator FPS (11-55) is not meaningful: software GPU path and software video decode.
 - The Google sample video bucket now returns 403; the test page uses a test-videos.co.uk clip.
 
+## Known issues
+
+- In VR the page lays out at the phone's density, not the virtual display's: the WebView keeps the density of the Activity it was created in, so a 1920x1080 virtual screen gives pages only about 548x308 CSS px at 560 dpi. Pages look like a large phone page. `setInitialScale` does not change the layout width. Options to try: a bigger virtual display (GPU cost), or creating the WebView with a density-overridden context (makes phone mode small).
+- Phone crash on Enter VR (v0.1.1, OnePlus) not reproduced on the emulator, including the arm64 build under translation and entering from portrait. v0.1.3 adds an in-app crash report (Java stack trace, or Android's exit record for native crashes) and turns VR start failures into a message instead of a crash.
+
 ## Not tested yet (needs the real phone + headset)
 
 Head-tracking comfort, lens calibration values for JioDive, real FPS at 120 Hz, heat and battery,

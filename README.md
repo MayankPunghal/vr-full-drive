@@ -24,7 +24,7 @@
 
 <table align="center">
   <tr>
-    <td align="center" valign="top" width="50%"><img src="docs/normal-mode.png" alt="Normal mode: address bar, buttons for Home, Back, Bookmark, PC site, Videos and a large ENTER VR button, and tiles for Netflix, Prime Video, Crunchyroll, JioHotstar and YouTube"><br><b>Normal mode</b><br><sub>A full-screen phone browser. Log in, search, pick what to watch, then tap <b>ENTER VR</b>.</sub></td>
+    <td align="center" valign="top" width="50%"><img src="docs/normal-mode.png" alt="Normal mode: address bar on top, tiles for Netflix, Prime Video, Crunchyroll, JioHotstar and YouTube, phone videos and bookmarks, and a bottom bar with Back, Forward, Home, Videos, More and Enter VR"><br><b>Normal mode</b><br><sub>A full-screen phone browser. Log in, search, pick what to watch, then tap <b>Enter VR</b>.</sub></td>
     <td align="center" valign="top" width="50%"><img src="docs/vr-mode.png" alt="VR mode: the same page on a curved screen, drawn once per eye, with a toolbar of playback and navigation buttons under it"><br><b>VR mode</b><br><sub>The same page on a curved screen, one image per eye, with the gaze dot and toolbar.</sub></td>
   </tr>
 </table>
@@ -38,14 +38,14 @@
 - **A floating screen in VR** that stays put in the room while you look around. Pick **TV**, **Large** or **Theatre** size, or set size, distance and curve yourself.
 - **Click by looking.** A dot follows your gaze; press the headset's button (it taps the screen) to click whatever the dot is on. Optional **dwell click** for the app's own buttons: hold your gaze for a moment and it clicks.
 - **Controls that get out of the way.** In full-screen video the toolbar fades after a second. **Look down** and it comes back.
-- **Streaming sites and YouTube** one tap from Home: Netflix, Prime Video, Crunchyroll, JioHotstar, YouTube, or any address. Per-site **PC site** switch for sites that work better in their desktop version.
+- **Streaming sites and YouTube** one tap from Home: Netflix, Prime Video, Crunchyroll, JioHotstar, YouTube, or any address. Streaming sites open on their desktop version (their phone sites only say "use the app"); switch any site with ⋮ → **Desktop site**.
 - **Your own videos.** Play a downloaded movie or a clip from your gallery on the big screen. Pick it once; it stays in the **Phone videos** list on Home.
 - **Playback buttons** in VR: play/pause, back and forward 10 seconds, volume, fill-the-screen, scroll, back/forward/home/reload.
 - **Voice search and typing** in English (India) and Hindi. You always see what it heard before it is used, and it refuses to type into password boxes.
 - **High frame rate.** The app asks the phone for its fastest refresh mode in VR and shows the live FPS in the toolbar (green at 85 and above).
 - **Lens calibration** in settings: eye distance, lens distance, vertical position, field of view and two distortion values, saved as your headset profile. No QR code needed.
 - **Recenter** and **Move** the screen any time.
-- **Logins work like a normal browser**, including Android Autofill and your password manager. The app never stores or logs passwords.
+- **Logins work like a normal browser.** Android Autofill fills saved passwords and offers to save new ones (Google Password Manager or whichever autofill service the phone uses). The app itself never stores or logs passwords.
 
 ---
 
@@ -228,7 +228,9 @@ Built and tested on the Android emulator. **Not yet tested on a real phone and h
 - **The VR picture is tilted or drifting.** Look straight ahead and use ⚙ → **Recenter**. Keep the phone still for a second when entering VR.
 - **The headset button doesn't click.** The button must reach the screen. Check the phone sits fully in the headset; any touch on the screen counts as a click.
 - **A streaming video is black in VR but plays in normal mode.** That is DRM protection, see [About streaming services and DRM](#about-streaming-services-and-drm).
-- **A site looks like a phone site on the big screen.** Tap **PC site** (normal mode) or ⚙ → **Desktop/mobile** (VR) for that site.
+- **A site looks like a phone site, or says "use the app".** Tap ⋮ → **Desktop site** (phone) or ⚙ → **Desktop/mobile** (VR) for that site.
+- **The app closed or VR would not start.** Open the app again: it shows a crash report. Tap **Copy** or **Share** and send it to the developer.
+- **Passwords are not offered or saved.** Android Settings → Passwords (or Autofill service): pick Google or your password manager.
 - **Voice does nothing.** Allow the microphone in Android settings, and make sure Google's speech service is installed.
 - **Android blocks the install.** Allow "install unknown apps" for your browser once. If Play Protect asks, choose **More details → Install anyway**.
 
