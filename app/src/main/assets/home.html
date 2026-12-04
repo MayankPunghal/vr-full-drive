@@ -26,9 +26,9 @@
   .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .tile { position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 92px; padding: 14px 16px;
           border-radius: 16px; overflow: hidden; background: var(--c); }
-  .tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.14), rgba(0,0,0,.18)); }
+  .tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.06), rgba(0,0,0,.22)); }
   .tile b { position: relative; z-index: 1; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
-  .tile span { position: relative; z-index: 1; font-size: 12px; opacity: .92; }
+  .tile span { position: relative; z-index: 1; font-size: 12px; }
   .tile:active { transform: scale(.98); }
   .tile:last-child:nth-child(odd) { grid-column: span 2; }
 
