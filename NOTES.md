@@ -116,7 +116,7 @@ Per-service table (to fill on the phone, you log in yourself):
 ## Known issues
 
 - In VR the page lays out at the phone's density, not the virtual display's: the WebView keeps the density of the Activity it was created in, so a 1920x1080 virtual screen gives pages only about 548x308 CSS px at 560 dpi. Pages look like a large phone page. `setInitialScale` does not change the layout width. Options to try: a bigger virtual display (GPU cost), or creating the WebView with a density-overridden context (makes phone mode small).
-- Phone crash on Enter VR (v0.1.1, OnePlus) not reproduced on the emulator, including the arm64 build under translation and entering from portrait. v0.1.3 adds an in-app crash report (Java stack trace, or Android's exit record for native crashes) and turns VR start failures into a message instead of a crash.
+- Fixed in v0.1.4: Enter VR crashed in release builds (`NoClassDefFoundError: VrRenderer`). The vendored Cardboard module minified itself in release, which stripped `CardboardView` because nothing inside the library uses it. Library minify is now off (`third_party/cardboard/sdk/build.gradle`). Always test VR with a release build.
 
 ## Not tested yet (needs the real phone + headset)
 
