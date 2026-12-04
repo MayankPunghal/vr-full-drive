@@ -1,0 +1,3 @@
+rootProject.name = 'jiodive-vr'
+include ':app', ':cardboard'
+project(':cardboard').projectDir = file('third_party/cardboard/sdk')
