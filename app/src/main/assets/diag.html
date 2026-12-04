@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DRM / playback test</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #08080b; color: #e8e8ee; font: 16px/1.45 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 140px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 20px; }
+  td, th { border-bottom: 1px solid #22222a; padding: 8px 6px; text-align: left; vertical-align: top; }
+  th { color: #9a9aa8; font-weight: 600; }
+  .ok { color: #7be08c; } .no { color: #ff8a65; }
+  a { color: #8fd0ff; } h2 { font-size: 18px; margin-top: 28px; }
+  video { width: 100%; max-height: 360px; background: #000; border-radius: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>DRM / playback test</h1>
+  <h2>Device</h2>
+  <table id="native"><tr><td class="muted">Loading…</td></tr></table>
+
+  <h2>EME support in this browser engine (Android WebView)</h2>
+  <table id="eme"><tr><th>Key system</th><th>Robustness</th><th>Result</th></tr></table>
+
+  <h2>Clear (non-DRM) video: should be visible in VR</h2>
+  <video id="clear" controls playsinline loop muted autoplay
+         src="https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4"></video>
+
+  <h2>Widevine test streams (legitimate public demos)</h2>
+  <ul>
+    <li><a href="https://shaka-player-demo.appspot.com/demo/">Shaka Player demo</a>: pick a Widevine asset (e.g. "Angel One (multicodec, multilingual, Widevine)").</li>
+    <li><a href="https://bitmovin.com/demos/drm">Bitmovin DRM demo</a></li>
+  </ul>
+  <p>For each: does it play in normal mode, and is the picture visible (not black) in VR mode?</p>
+</main>
+<script>
+function setNative(o) {
+  var t = document.getElementById('native'); t.textContent = '';
+  Object.keys(o).forEach(function (k) {
+    var tr = t.insertRow(); tr.insertCell().textContent = k;
+    tr.insertCell().textContent = Array.isArray(o[k]) ? o[k].join(', ') : o[k];
+  });
+}
+(function () {
+  var table = document.getElementById('eme');
+  var video = 'video/mp4; codecs="avc1.42E01E"', audio = 'audio/mp4; codecs="mp4a.40.2"';
+  var tests = [];
+  ['HW_SECURE_ALL', 'HW_SECURE_DECODE', 'HW_SECURE_CRYPTO', 'SW_SECURE_DECODE', 'SW_SECURE_CRYPTO', '']
+    .forEach(function (r) { tests.push(['com.widevine.alpha', r]); });
+  tests.push(['com.microsoft.playready', ''], ['org.w3.clearkey', '']);
+  if (!navigator.requestMediaKeySystemAccess) {
+    var tr = table.insertRow(); tr.insertCell().textContent = 'EME not available (insecure context?)'; return;
+  }
+  tests.reduce(function (p, t) {
+    return p.then(function () {
+      var tr = table.insertRow();
+      tr.insertCell().textContent = t[0]; tr.insertCell().textContent = t[1] || '(default)';
+      var cell = tr.insertCell(); cell.textContent = '…';
+      return navigator.requestMediaKeySystemAccess(t[0], [{
+        initDataTypes: ['cenc'],
+        videoCapabilities: [{ contentType: video, robustness: t[1] }],
+        audioCapabilities: [{ contentType: audio }]
+      }]).then(function () { cell.textContent = 'supported'; cell.className = 'ok'; },
+               function (e) { cell.textContent = 'no (' + e.name + ')'; cell.className = 'no'; });
+    });
+  }, Promise.resolve());
+})();
+</script>
+</body>
+</html>

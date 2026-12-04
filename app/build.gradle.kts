@@ -35,4 +35,5 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("com.google.protobuf:protobuf-javalite:3.19.4")
+    testImplementation("junit:junit:4.13.2")
 }

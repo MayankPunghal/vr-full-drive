@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #08080b; color: #e8e8ee; font: 16px/1.4 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 140px; }
+  form { display: flex; gap: 10px; margin-bottom: 28px; }
+  input { flex: 1; font-size: 20px; padding: 14px 16px; border-radius: 12px; border: 1px solid #333; background: #15151b; color: #fff; }
+  button { font-size: 18px; padding: 0 22px; border-radius: 12px; border: 0; background: #0096c8; color: #fff; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+  .tile { display: flex; align-items: center; justify-content: center; height: 120px; border-radius: 18px;
+          color: #fff; text-decoration: none; font-size: 24px; font-weight: 700; }
+  h2 { font-size: 16px; color: #9a9aa8; font-weight: 600; margin: 34px 0 10px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; gap: 10px; align-items: center; border-bottom: 1px solid #1d1d24; }
+  li a { flex: 1; color: #cfe8ff; text-decoration: none; padding: 16px 4px; font-size: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  li a.x { flex: 0; color: #a4a4ae; padding: 16px; }
+  .muted { color: #8e8e9a; }
+</style>
+</head>
+<body>
+<main>
+  <form onsubmit="go(event)">
+    <input id="q" type="search" placeholder="Search or type an address" autocomplete="off">
+    <button>Go</button>
+  </form>
+  <div class="tiles">
+    <a class="tile" style="background:#b00610" href="https://www.netflix.com/browse">Netflix</a>
+    <a class="tile" style="background:#0b6fc7" href="https://www.primevideo.com/">Prime Video</a>
+    <a class="tile" style="background:#c85a12" href="https://www.crunchyroll.com/">Crunchyroll</a>
+    <a class="tile" style="background:#1f3a8a" href="https://www.hotstar.com/in">JioHotstar</a>
+    <a class="tile" style="background:#e00000" href="https://www.youtube.com/">YouTube</a>
+  </div>
+  <h2>Bookmarks</h2>
+  <ul id="bm"><li class="muted">None yet. Use ☆ to add the current page.</li></ul>
+  <h2>Tools</h2>
+  <ul><li><a href="jiodive://diag">DRM / playback test page</a></li></ul>
+</main>
+<script>
+function go(e) {
+  e.preventDefault();
+  var t = document.getElementById('q').value.trim();
+  if (!t) return;
+  var url = /^https?:\/\//.test(t) ? t : (t.indexOf(' ') < 0 && t.indexOf('.') > 0 ? 'https://' + t
+            : 'https://www.google.com/search?q=' + encodeURIComponent(t));
+  location.href = url;
+}
+// Called by the app after load with the saved bookmarks.
+function renderBookmarks(list) {
+  var ul = document.getElementById('bm');
+  if (!list.length) return;
+  ul.textContent = '';
+  list.forEach(function (b) {
+    var li = document.createElement('li');
+    var a = document.createElement('a'); a.href = b.url; a.textContent = b.title || b.url;
+    var x = document.createElement('a'); x.className = 'x'; x.textContent = '✕';
+    x.href = 'jiodive://remove-bookmark?u=' + encodeURIComponent(b.url);
+    li.appendChild(a); li.appendChild(x); ul.appendChild(li);
+  });
+}
+</script>
+</body>
+</html>
