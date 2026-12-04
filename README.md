@@ -41,7 +41,7 @@
 - **Streaming sites and YouTube** one tap from Home: Netflix, Prime Video, Crunchyroll, JioHotstar, YouTube, or any address. Streaming sites open on their desktop version (their phone sites only say "use the app"); switch any site with ⋮ → **Desktop site**.
 - **Your own videos.** Play a downloaded movie or a clip from your gallery on the big screen. Pick it once; it stays in the **Phone videos** list on Home.
 - **Playback buttons** in full-screen video: exit full screen, back and forward 10 seconds, play/pause, volume.
-- **Voice search and typing** in English (India) and Hindi. You always see what it heard before it is used, and it refuses to type into password boxes.
+- **Voice search and typing** in English (India) and Hindi. Press a text box on a page (a site's search box, say) and the app listens and types what you say into it; from the microphone button or the Home **Search** tile it becomes a web search. It refuses password boxes.
 - **High frame rate.** The app asks the phone for its fastest refresh mode in VR and shows the live FPS in settings (green at 85 and above).
 - **Lens calibration** in settings: eye distance, lens distance, vertical position, field of view and two distortion values, saved as your headset profile. No QR code needed.
 - **Recenter by holding.** Look where you want the screen and hold the headset button for 3 seconds; a ring fills, and the screen comes there, upright and level.
@@ -72,7 +72,8 @@ Updates install over the old version: download the newer APK from Releases and o
 | Make the video fill the screen | The full-screen button in the bar |
 | Scroll a web page | Look at its top or bottom edge |
 | Close a panel | Press anywhere outside it |
-| Voice search or typing | Microphone button or the **Search** tile on Home, speak, check the text, then **Search** or **Type into page** |
+| Type into a page's search box | Press the box, speak; **Enter** submits |
+| Search the web by voice | Microphone button or the **Search** tile on Home, speak, then **Search** |
 | Bring the screen to where you look | Hold the headset button for 3 seconds |
 | Size, distance, curve, lens settings | Settings (gear) |
 | Leave VR | Take the phone out, tap **Exit VR** in the corner |

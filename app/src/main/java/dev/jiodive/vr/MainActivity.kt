@@ -237,7 +237,7 @@ class MainActivity : AppCompatActivity() {
             "play" -> url.getQueryParameter("u")?.let { playLocal(Uri.parse(it)) }
             "remove-video" -> url.getQueryParameter("u")?.let { prefs.removeVideo(it); web.reload() }
             "diag" -> web.loadUrl(DIAG)
-            "voice" -> vr?.ui?.openVoice()
+            "voice" -> vr?.ui?.openVoice(intoPage = false)
         }
     }
 
@@ -386,7 +386,7 @@ class MainActivity : AppCompatActivity() {
         var lastControlsSeen = SystemClock.uptimeMillis()
         var pressStart = 0L; var pressLong = false
         var hoverX = -1f; var hoverY = -1f
-        var edgeSince = 0L; var scrollDir = 0
+        var edgeSince = 0L
 
         fun onTexture(st: SurfaceTexture) {
             if (vr !== this) return
@@ -491,6 +491,7 @@ class MainActivity : AppCompatActivity() {
         s.surface?.release()
         s.cardboard.onPause()
         s.cardboard.onDestroy()
+        browserFrame.scaleX = 1f; browserFrame.scaleY = 1f // VR draws it scaled down
         normalSlot.addView(browserFrame, MATCH_PARENT, MATCH_PARENT)
         setContentView(normalRoot)
         showAddress(false); updateNav()
@@ -510,8 +511,26 @@ class MainActivity : AppCompatActivity() {
         if (!r.hitOk) return
         val x = r.hitU * VD_W; val y = r.hitV * VD_H
         // With a panel open, a press anywhere outside it closes the panel instead of clicking the page.
-        if (ui.panelOpen && !ui.isOverControls(x, y)) ui.closePanels() else click(x, y)
+        if (ui.isOverControls(x, y)) { click(x, y); return }
+        if (ui.panelOpen) { ui.closePanels(); return }
+        click(x, y)
+        // Pressed a text box on the page: there is no keyboard in VR, so open voice typing for it.
+        web.postDelayed({
+            focusKind { kind ->
+                when (kind) {
+                    "text" -> vr?.ui?.openVoice(intoPage = true)
+                    "password" -> vr?.ui?.openVoice(intoPage = false, notice = "Password box: type passwords on the phone screen, outside VR.")
+                }
+            }
+        }, 250)
     }
+
+    /** What has focus on the page: "text" (a text box), "password", or "" (nothing typeable). */
+    fun focusKind(done: (String) -> Unit) = web.evaluateJavascript(
+                "(function(){var e=document.activeElement;if(!e)return '';" +
+                    "if((e.type||'').toLowerCase()==='password')return 'password';" +
+                    "return (e.isContentEditable||/^(INPUT|TEXTAREA)$/.test(e.tagName))&&!/^(button|submit|checkbox|radio|range|file|color)$/i.test(e.type||'')?'text':''})()"
+    ) { done(it.trim('"')) }
 
     fun leaveFull() { if (videoFill) toggleVideoFill() else back() }
 
@@ -538,18 +557,15 @@ class MainActivity : AppCompatActivity() {
         ev.recycle()
     }
 
-    /**
-     * Scrolls the page while you look at its top or bottom edge. dir is CSS px per animation frame
-     * (0 stops). Scrolls the scrollable box under the gaze, else the page, inside the page itself.
-     */
-    private fun pageScroll(dir: Int, u: Float, v: Float) = js(
-        "(function(d,u,v){var s=window.__jdS;if(!s){s=window.__jdS={d:0};" +
-            "s.f=function(){if(!s.d)return;s.t.scrollBy(0,s.d);requestAnimationFrame(s.f)}}" +
-            "if(d&&!s.d){var e=document.elementFromPoint(u*innerWidth,v*innerHeight),r=document.scrollingElement||document.documentElement;" +
-            "while(e&&e!==document.body&&e!==document.documentElement){var o=getComputedStyle(e).overflowY;" +
-            "if((o=='auto'||o=='scroll')&&e.scrollHeight>e.clientHeight)break;e=e.parentElement}" +
-            "s.t=(e&&e!==document.body&&e!==document.documentElement)?e:r;s.d=d;requestAnimationFrame(s.f)}else s.d=d})($dir,$u,$v)"
-    )
+    /** Mouse-wheel scroll at the gaze point. Chromium scrolls whatever is under it, as with a mouse. */
+    private fun wheel(target: View, x: Float, y: Float, notches: Float) {
+        val now = SystemClock.uptimeMillis()
+        val p = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE }
+        val c = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; setAxisValue(MotionEvent.AXIS_VSCROLL, notches) }
+        val ev = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, arrayOf(p), arrayOf(c), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+        target.dispatchGenericMotionEvent(ev)
+        ev.recycle()
+    }
 
     /** Per-frame UI-thread work while in VR: dwell clicks, auto-hide, FPS label. */
     private val tick = object : Choreographer.FrameCallback {
@@ -589,8 +605,8 @@ class MainActivity : AppCompatActivity() {
                 else -> 0
             }
             if (edge == 0) s.edgeSince = 0L else if (s.edgeSince == 0L) s.edgeSince = now
-            val want = if (edge != 0 && now - s.edgeSince > 500) edge * SCROLL_PX else 0
-            if (want != s.scrollDir) { s.scrollDir = want; pageScroll(want, x / VD_W, y / pageH) }
+            // Wheel notches each frame: up is positive. Small steps every frame read as a smooth scroll.
+            if (edge != 0 && now - s.edgeSince > 500) wheel(ui.root, x, y, -edge * WHEEL_PER_FRAME)
 
             // Dwell-to-click, only on our own controls (never on the page or video).
             if (prefs.dwell && overControls && ui.controlsVisible) {
@@ -748,7 +764,7 @@ class MainActivity : AppCompatActivity() {
         const val TAP_MS = 600L          // a press shorter than this is a click
         const val RECENTER_MS = 3000L    // hold this long to recenter
         const val EDGE = 0.12f           // top/bottom share of the page that scrolls when looked at
-        const val SCROLL_PX = 5          // CSS px per animation frame
+        const val WHEEL_PER_FRAME = 0.04f // mouse-wheel notches per frame while scrolling
 
         // Phone-mode colours.
         val C_BAR = Color.rgb(14, 14, 18)

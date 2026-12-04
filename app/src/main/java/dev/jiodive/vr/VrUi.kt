@@ -32,7 +32,28 @@ import android.widget.TextView
 class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r: VrRenderer) {
 
     val root = FrameLayout(a).apply { setBackgroundColor(Color.BLACK) }
-    val browserSlot = FrameLayout(a)
+    /**
+     * Holds the page. The WebView keeps the phone's density (it was created in the Activity), which
+     * on this small virtual screen gives pages only ~550 CSS px of width, so desktop sites get cut
+     * off. The child is laid out k times larger and drawn scaled down by k, so pages see the
+     * screen at the virtual display's density (1920 px wide = 1280 CSS px). Touch and hover
+     * events are mapped through the scale by ViewGroup itself.
+     */
+    val browserSlot = object : FrameLayout(a) {
+        private val k = a.resources.displayMetrics.density / (MainActivity.VD_DPI / 160f)
+        override fun onMeasure(w: Int, h: Int) {
+            setMeasuredDimension(MeasureSpec.getSize(w), MeasureSpec.getSize(h))
+            val cw = (measuredWidth * k).toInt(); val ch = (measuredHeight * k).toInt()
+            for (i in 0 until childCount) getChildAt(i).measure(
+                MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY))
+        }
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            for (i in 0 until childCount) getChildAt(i).apply {
+                layout(0, 0, measuredWidth, measuredHeight)
+                pivotX = 0f; pivotY = 0f; scaleX = 1 / k; scaleY = 1 / k
+            }
+        }
+    }
     private val bar = LinearLayout(a)
     private val browseSet = LinearLayout(a)
     private val watchSet = LinearLayout(a)
@@ -81,7 +102,19 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
         if (voice.visibility == View.VISIBLE) { voice.visibility = View.GONE; stopListening() }
     }
 
-    fun openVoice() { closePanels(); voice.visibility = View.VISIBLE; listen() }
+    /**
+     * Voice panel. intoPage: a text box on the page has focus, so what you say is typed into it.
+     * Otherwise what you say becomes a web search or address. notice: show a message, do not listen.
+     */
+    fun openVoice(intoPage: Boolean, notice: String? = null) {
+        closePanels()
+        this.intoPage = intoPage
+        deleteBtn.visibility = if (intoPage) View.VISIBLE else View.GONE
+        actionBtn.text = if (intoPage) "Enter" else "Search"
+        heard.text = ""
+        voice.visibility = View.VISIBLE
+        if (notice != null) status.text = notice else listen()
+    }
 
     // ------------------------------------------------------------ bar
 
@@ -100,7 +133,7 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
             Triple(R.drawable.ic_back, "Back") { a.back() },
             Triple(R.drawable.ic_home, "Home") { closePanels(); a.home() },
             Triple(R.drawable.ic_fullscreen, "Fill screen with the video") { a.toggleVideoFill() },
-            Triple(R.drawable.ic_mic, "Voice") { if (voice.visibility == View.VISIBLE) closePanels() else openVoice() },
+            Triple(R.drawable.ic_mic, "Voice") { if (voice.visibility == View.VISIBLE) closePanels() else a.focusKind { openVoice(intoPage = it == "text") } },
             Triple(R.drawable.ic_settings, "Settings") { val show = settings.visibility != View.VISIBLE; closePanels(); if (show) settings.visibility = View.VISIBLE },
         )
         set(watchSet,
@@ -187,6 +220,12 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
     private val heard = label("", 34f).apply { minHeight = 130; setTextColor(Color.WHITE) }
     private val status = label("", 24f)
     private val langBtn = button("") { }
+    private var intoPage = false
+    private val deleteBtn = button("Delete") { a.pageKey(KeyEvent.KEYCODE_DEL) }
+    private val actionBtn = button("") {
+        if (intoPage) a.pageKey(KeyEvent.KEYCODE_ENTER)
+        else heard.text.toString().takeIf { it.isNotBlank() }?.let { a.go(it); closePanels() }
+    }
 
     private fun buildVoice() {
         panel(voice)
@@ -200,17 +239,10 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
             addView(langBtn, LinearLayout.LayoutParams(360, ROW_H))
         })
         voice.addView(heard)
-        voice.addView(row(
-            button("Listen again") { listen() },
-            button("Search / go") { heard.text.toString().takeIf { it.isNotBlank() }?.let { a.go(it); closePanels() } },
-            button("Type into page") { typeHeard() },
-        ))
-        voice.addView(row(
-            button("Delete") { a.pageKey(KeyEvent.KEYCODE_DEL) },
-            button("Enter") { a.pageKey(KeyEvent.KEYCODE_ENTER) },
-        ))
+        voice.addView(row(button("Listen again") { listen() }, deleteBtn, actionBtn))
         voice.addView(label("Never say passwords. Log in on the phone screen, outside VR.", 20f))
-        root.addView(voice, FrameLayout.LayoutParams(1300, WRAP_CONTENT, Gravity.CENTER).apply { bottomMargin = BAR_SPACE / 2 })
+        // At the bottom, so the search box and results at the top of the page stay in view.
+        root.addView(voice, FrameLayout.LayoutParams(1300, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = BAR_SPACE + 8 })
     }
 
     private fun langLabel() { langBtn.text = if (prefs.lang == "en-IN") "English → हिंदी" else "हिंदी → English" }
@@ -220,7 +252,7 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
         if (t.isBlank()) return
         a.typeIntoPage(t) { res ->
             status.text = when (res) {
-                "ok" -> "Typed."
+                "ok" -> "Typed into the box. Enter to submit, or Listen again."
                 "password" -> "Refused: password field. Use the phone screen."
                 "nofocus", "nofield" -> "Click a text box on the page first."
                 else -> "Could not type here."
@@ -248,7 +280,7 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
             }
             override fun onResults(b: Bundle) {
                 b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { heard.text = it }
-                status.text = "Choose what to do with it."
+                if (intoPage) typeHeard() else status.text = "Press Search, or Listen again."
             }
             override fun onPartialResults(b: Bundle) {
                 b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { heard.text = it }

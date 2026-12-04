@@ -34,7 +34,7 @@ different key, Android refuses to install an update over the old app.
   C++ was needed. `VrRenderer.kt` draws one curved mesh textured from a `SurfaceTexture`
   (external OES) plus a head-locked reticle. Rendering is driven by Choreographer vsync.
 - The `SurfaceTexture` backs an app-owned `VirtualDisplay` (1920x1080, 240 dpi, so pages see a
-  1280x720 CSS viewport). A `Presentation` on that display holds the browser plus our own controls
+  1280 CSS px wide, see Known issues). A `Presentation` on that display holds the browser plus our own controls
   (`VrUi.kt`: toolbar, settings, voice panels). The controls are ordinary Android views, so gaze
   clicks reach them exactly like the page.
 - Input: gaze ray -> analytic hit on the flat/cylindrical screen (`VrRenderer.screenHit`, unit
@@ -74,7 +74,8 @@ different key, Android refuses to install an update over the old app.
   in full-screen viewing, where it hides 1.2 s after you look away and returns when you look down.
   Gaze is sent as mouse hover, so buttons and page links light up under the dot. A press under
   0.6 s clicks; holding 3 s recenters (yaw only: the screen stays upright and level). Pages scroll
-  when you look at their top or bottom 12% for 0.5 s. Home in VR is a fixed one-screen grid sized
+  (mouse-wheel events at the gaze point, so site scrollers work) when you look at their top or
+  bottom 12% for 0.5 s. Pressing a page text box opens voice typing into it. Home in VR is a fixed one-screen grid sized
   in vh/vw. A press outside an open panel closes it. Screen drag ("Move") was removed.
 - Exit VR is not in the VR view: it is a corner button on the phone screen (top-left in landscape,
   outside the lenses), so it can only be pressed with the phone out of the headset. Back also exits.
@@ -119,7 +120,7 @@ Per-service table (to fill on the phone, you log in yourself):
 
 ## Known issues
 
-- In VR the page lays out at the phone's density, not the virtual display's: the WebView keeps the density of the Activity it was created in, so a 1920x1080 virtual screen gives pages only about 548x308 CSS px at 560 dpi. Pages look like a large phone page. `setInitialScale` does not change the layout width. Options to try: a bigger virtual display (GPU cost), or creating the WebView with a density-overridden context (makes phone mode small).
+- Fixed in v0.1.6: in VR pages laid out at the phone's density (~548 CSS px wide), so desktop sites were cropped. `VrUi.browserSlot` now lays the browser out k = phone density / 1.5 times larger and draws it scaled down by k, so pages get 1280 CSS px of width. Chromium rasters at the larger size and the GPU scales it down: watch page smoothness on the phone.
 - Fixed in v0.1.4: Enter VR crashed in release builds (`NoClassDefFoundError: VrRenderer`). The vendored Cardboard module minified itself in release, which stripped `CardboardView` because nothing inside the library uses it. Library minify is now off (`third_party/cardboard/sdk/build.gradle`). Always test VR with a release build.
 
 ## Not tested yet (needs the real phone + headset)
