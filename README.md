@@ -25,7 +25,7 @@
 <table align="center">
   <tr>
     <td align="center" valign="top" width="50%"><img src="docs/normal-mode.png" alt="Normal mode: address bar on top, tiles for Netflix, Prime Video, Crunchyroll, JioHotstar and YouTube, phone videos and bookmarks, and a bottom bar with Back, Forward, Home, Videos, More and Enter VR"><br><b>Normal mode</b><br><sub>A full-screen phone browser. Log in, search, pick what to watch, then tap <b>Enter VR</b>.</sub></td>
-    <td align="center" valign="top" width="50%"><img src="docs/vr-mode.png" alt="VR mode: the same page on a curved screen, drawn once per eye, with a toolbar of playback and navigation buttons under it"><br><b>VR mode</b><br><sub>The same page on a curved screen, one image per eye, with the gaze dot and toolbar.</sub></td>
+    <td align="center" valign="top" width="50%"><img src="docs/vr-mode.png" alt="VR mode: Home on a curved screen, drawn once per eye: five streaming tiles, a voice search tile, and a bar of five icon buttons under it"><br><b>VR mode</b><br><sub>Home on a curved screen, one image per eye: big tiles to look at and press, five buttons under it.</sub></td>
   </tr>
 </table>
 
@@ -36,15 +36,15 @@
 ## What you get
 
 - **A floating screen in VR** that stays put in the room while you look around. Pick **TV**, **Large** or **Theatre** size, or set size, distance and curve yourself.
-- **Click by looking.** A dot follows your gaze; press the headset's button (it taps the screen) to click whatever the dot is on. Optional **dwell click** for the app's own buttons: hold your gaze for a moment and it clicks.
-- **Controls that get out of the way.** In full-screen video the toolbar fades after a second. **Look down** and it comes back.
+- **Point and press.** A dot follows your gaze and whatever it rests on lights up; press the headset's button (it taps the screen) to click it. Home and every panel fit on one screen, so nothing needs scrolling; on web pages, look at the top or bottom edge to scroll. Optional **dwell click** for the app's own buttons: hold your gaze for a moment and it clicks.
+- **Five buttons, not fifteen.** Browsing: back, home, fill screen, voice, settings. In full-screen video the bar swaps to playback buttons, fades after a second and comes back when you **look down**.
 - **Streaming sites and YouTube** one tap from Home: Netflix, Prime Video, Crunchyroll, JioHotstar, YouTube, or any address. Streaming sites open on their desktop version (their phone sites only say "use the app"); switch any site with ⋮ → **Desktop site**.
 - **Your own videos.** Play a downloaded movie or a clip from your gallery on the big screen. Pick it once; it stays in the **Phone videos** list on Home.
-- **Playback buttons** in VR: play/pause, back and forward 10 seconds, volume, fill-the-screen, scroll, back/forward/home/reload.
+- **Playback buttons** in full-screen video: exit full screen, back and forward 10 seconds, play/pause, volume.
 - **Voice search and typing** in English (India) and Hindi. You always see what it heard before it is used, and it refuses to type into password boxes.
-- **High frame rate.** The app asks the phone for its fastest refresh mode in VR and shows the live FPS in the toolbar (green at 85 and above).
+- **High frame rate.** The app asks the phone for its fastest refresh mode in VR and shows the live FPS in settings (green at 85 and above).
 - **Lens calibration** in settings: eye distance, lens distance, vertical position, field of view and two distortion values, saved as your headset profile. No QR code needed.
-- **Recenter** and **Move** the screen any time.
+- **Recenter by holding.** Look where you want the screen and hold the headset button for 3 seconds; a ring fills, and the screen comes there, upright and level.
 - **Logins work like a normal browser.** Android Autofill fills saved passwords and offers to save new ones (Google Password Manager or whichever autofill service the phone uses). The app itself never stores or logs passwords.
 
 ---
@@ -67,14 +67,14 @@ Updates install over the old version: download the newer APK from Releases and o
 | What you want | How |
 |---|---|
 | Click something | Look at it, press the headset button |
-| Show the toolbar in full-screen video | Look down |
-| Pause, skip, volume | Toolbar: ⏯ &nbsp;−10 &nbsp;+10 &nbsp;🔉 &nbsp;🔊 |
-| Make the video fill the screen | ⛶ |
-| Scroll the page | ▲ ▼ |
-| Voice search or typing | 🎤, speak, check the text, then **Search** or **Type into page** |
-| Bring the screen back in front of you | ⚙ → **Recenter** |
-| Put the screen somewhere else | **Move**, turn your head, press the button to drop it |
-| Size, distance, curve, lens settings | ⚙ |
+| Show the buttons in full-screen video | Look down |
+| Pause, skip, volume | The bar under full-screen video |
+| Make the video fill the screen | The full-screen button in the bar |
+| Scroll a web page | Look at its top or bottom edge |
+| Close a panel | Press anywhere outside it |
+| Voice search or typing | Microphone button or the **Search** tile on Home, speak, check the text, then **Search** or **Type into page** |
+| Bring the screen to where you look | Hold the headset button for 3 seconds |
+| Size, distance, curve, lens settings | Settings (gear) |
 | Leave VR | Take the phone out, tap **Exit VR** in the corner |
 
 **Exit VR is deliberately outside the VR view.** It sits in the corner of the phone screen, under the headset frame, so a stray click in the headset can never throw you out of VR.
@@ -214,7 +214,7 @@ Built and tested on the Android emulator. **Not yet tested on a real phone and h
 
 - [x] Normal mode browser, VR mode with curved screen, head tracking and gaze clicks
 - [x] Toolbar that hides in full-screen video and comes back when you look down
-- [x] Screen presets, move, recenter, lens calibration
+- [x] Screen presets, hold-to-recenter, lens calibration
 - [x] Voice search and typing (English India, Hindi)
 - [x] Videos from phone storage
 - [x] Automatic signed releases
@@ -225,7 +225,7 @@ Built and tested on the Android emulator. **Not yet tested on a real phone and h
 
 ## Troubleshooting
 
-- **The VR picture is tilted or drifting.** Look straight ahead and use ⚙ → **Recenter**. Keep the phone still for a second when entering VR.
+- **The VR picture is tilted or drifting.** Look straight ahead and hold the headset button for 3 seconds. Keep the phone still for a second when entering VR.
 - **The headset button doesn't click.** The button must reach the screen. Check the phone sits fully in the headset; any touch on the screen counts as a click.
 - **A streaming video is black in VR but plays in normal mode.** That is DRM protection, see [About streaming services and DRM](#about-streaming-services-and-drm).
 - **A site looks like a phone site, or says "use the app".** Tap ⋮ → **Desktop site** (phone) or ⚙ → **Desktop/mobile** (VR) for that site.

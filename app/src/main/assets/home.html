@@ -9,17 +9,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
   main { max-width: 1120px; margin: 0 auto; padding: 0 16px 48px; }
-  .vr main { padding-top: 20px; }
   a { color: inherit; text-decoration: none; }
-
-  form { display: none; }
-  .vr form { display: flex; }
-  form { gap: 8px; margin: 4px 0 24px; }
-  input { flex: 1; min-width: 0; font: inherit; font-size: 17px; height: 52px; padding: 0 18px; border-radius: 26px;
-          border: 1px solid var(--line); background: var(--card); color: var(--text); outline: none; }
-  input:focus { border-color: var(--accent); }
-  input::placeholder { color: var(--muted); }
-  button { flex: none; font: inherit; font-weight: 600; height: 52px; padding: 0 22px; border-radius: 26px; border: 0; background: var(--accent); color: #fff; }
 
   h2 { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 28px 4px 10px; }
 
@@ -42,6 +32,23 @@
   .ico.accent { background: var(--accent); }
   .empty { padding: 16px; color: var(--muted); font-size: 15px; }
 
+  /* VR: one screen, nothing scrolls. Sizes follow the viewport, so it fits whatever the page width is. */
+  #vr { display: none; }
+  .vr, .vr body { height: 100%; overflow: hidden; }
+  .vr main { display: none; }
+  .vr #vr { display: grid; grid-template-rows: auto 1fr 1fr; gap: 3.5vh; height: 100%; padding: 5vh 4vw; }
+  #vr header { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-size: 3.2vh; }
+  #vr header b { color: var(--text); font-size: 4.4vh; font-weight: 700; }
+  .vgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2vw; min-height: 0; }
+  .vt { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: .6vh; min-width: 0; padding: 3vh 1.6vw;
+        border-radius: 2.4vh; overflow: hidden; background: var(--c, var(--card)); }
+  .vt::after { content: ""; position: absolute; inset: 0; border: .5vh solid transparent; border-radius: inherit; }
+  .vt:hover::after { border-color: #fff; }
+  .vt:hover { filter: brightness(1.15); }
+  .vt b { font-size: 5.2vh; font-weight: 700; letter-spacing: -.01em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .vt span { font-size: 3vh; opacity: .85; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .vt i { font-style: normal; font-size: 8vh; line-height: 1; margin-bottom: auto; }
+
   /* Wide screens, including the 1280x720 VR screen: bigger targets for gaze clicks. */
   @media (min-width: 720px) {
     main { padding: 32px 40px 64px; }
@@ -55,12 +62,12 @@
 </style>
 </head>
 <body>
+<div id="vr">
+  <header><b>JioDive</b><span>Look at something and press · hold 3 s to recenter</span></header>
+  <div class="vgrid" id="vtiles"></div>
+  <div class="vgrid" id="vrecent"></div>
+</div>
 <main>
-  <form onsubmit="go(event)">
-    <input id="q" type="search" placeholder="Search or type a web address" autocomplete="off" enterkeyhint="go">
-    <button>Go</button>
-  </form>
-
   <h2>Watch</h2>
   <div class="tiles">
     <a class="tile" style="--c:#b20710" href="https://www.netflix.com/browse"><b>Netflix</b><span>netflix.com</span></a>
@@ -87,15 +94,31 @@
   <div class="list"><div class="row"><a class="main" href="jiodive://diag"><span class="ico">✓</span><span class="t">Playback and DRM test page</span></a></div></div>
 </main>
 <script>
-// The search box is only needed in VR; on the phone the app has its own address bar.
+// VR shows one fixed screen (#vr); the phone shows the normal scrolling page (main).
 function setVr(on) { document.documentElement.classList.toggle("vr", on); }
-function go(e) {
-  e.preventDefault();
-  var t = document.getElementById('q').value.trim();
-  if (!t) return;
-  location.href = /^https?:\/\//.test(t) ? t : (t.indexOf(' ') < 0 && t.indexOf('.') > 0 ? 'https://' + t
-            : 'https://www.google.com/search?q=' + encodeURIComponent(t));
+var recent = { videos: [], bookmarks: [] };
+function vtile(icon, title, sub, href, color) {
+  var a = document.createElement("a"); a.className = "vt"; a.href = href;
+  if (color) a.style.setProperty("--c", color);
+  if (icon) { var i = document.createElement("i"); i.textContent = icon; a.appendChild(i); }
+  var b = document.createElement("b"); b.textContent = title; a.appendChild(b);
+  if (sub) { var s = document.createElement("span"); s.textContent = sub; a.appendChild(s); }
+  return a;
 }
+// Second VR row: voice search, then the newest phone videos and bookmarks, five cells at most.
+function renderVr() {
+  var box = document.getElementById("vrecent"); box.textContent = "";
+  box.appendChild(vtile("🎤", "Search", "by voice", "jiodive://voice", "#2a2a36"));
+  recent.videos.slice(0, 4).forEach(function (v) { box.appendChild(vtile("▶", v.title, "Phone video", "jiodive://play?u=" + encodeURIComponent(v.url))); });
+  recent.bookmarks.slice(0, 4 - Math.min(4, recent.videos.length)).forEach(function (b) {
+    var host = ""; try { host = new URL(b.url).hostname.replace(/^www\./, ""); } catch (e) {}
+    box.appendChild(vtile("★", b.title || host, host, b.url));
+  });
+}
+document.querySelectorAll(".tiles .tile").forEach(function (t) {
+  document.getElementById("vtiles").appendChild(vtile("", t.querySelector("b").textContent, t.querySelector("span").textContent, t.href, t.style.getPropertyValue("--c")));
+});
+renderVr();
 function row(icon, title, href, removeHref) {
   var r = document.createElement('div'); r.className = 'row';
   var a = document.createElement('a'); a.className = 'main'; a.href = href;
@@ -108,6 +131,7 @@ function row(icon, title, href, removeHref) {
 }
 // Called by the app with recently played phone videos (newest first).
 function renderVideos(list) {
+  recent.videos = list; renderVr();
   var box = document.getElementById('vids');
   list.forEach(function (v) {
     box.appendChild(row('▶', v.title, 'jiodive://play?u=' + encodeURIComponent(v.url), 'jiodive://remove-video?u=' + encodeURIComponent(v.url)));
@@ -115,6 +139,7 @@ function renderVideos(list) {
 }
 // Called by the app after load with the saved bookmarks.
 function renderBookmarks(list) {
+  recent.bookmarks = list; renderVr();
   if (!list.length) return;
   var box = document.getElementById('bm'); box.textContent = '';
   list.forEach(function (b) {

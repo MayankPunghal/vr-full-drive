@@ -12,7 +12,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
-import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -38,7 +37,6 @@ class VrRenderer(
 
     // Interaction state.
     @Volatile var recenterRequested = true
-    @Volatile var dragging = false
     @Volatile var dwellProgress = 0f
     @Volatile var hitOk = false
     @Volatile var hitU = 0f
@@ -48,10 +46,6 @@ class VrRenderer(
     @Volatile var lookingDown = false
 
     private var yaw = 0f
-    private var pitch = 0f
-    private var dragYawOffset = 0f
-    private var dragPitchOffset = 0f
-    private var wasDragging = false
     private var hitDistance = 3f
     private var modelInit = false
 
@@ -112,28 +106,18 @@ class VrRenderer(
         // Gaze direction in world space: third row of the world->head rotation, negated.
         val dx = -headView[2]; val dy = -headView[6]; val dz = -headView[10]
         val headYaw = atan2(-dx, -dz)
-        val headPitch = asin(dy.coerceIn(-1f, 1f))
 
         var modelDirty = !modelInit
         if (recenterRequested) {
             recenterRequested = false
-            yaw = headYaw; pitch = headPitch.coerceIn(-0.6f, 0.6f); modelDirty = true
+            yaw = headYaw; modelDirty = true // yaw only: the screen stays upright and level
         }
-        val drag = dragging
-        if (drag && !wasDragging) { dragYawOffset = yaw - headYaw; dragPitchOffset = pitch - headPitch }
-        if (drag) {
-            yaw = headYaw + dragYawOffset
-            pitch = (headPitch + dragPitchOffset).coerceIn(-1.2f, 1.2f)
-            modelDirty = true
-        }
-        wasDragging = drag
 
         if (meshDirty) { meshDirty = false; buildMesh() }
         if (modelDirty) {
             modelInit = true
             Matrix.setIdentityM(model, 0)
             Matrix.rotateM(model, 0, Math.toDegrees(yaw.toDouble()).toFloat(), 0f, 1f, 0f)
-            Matrix.rotateM(model, 0, Math.toDegrees(pitch.toDouble()).toFloat(), 1f, 0f, 0f)
             Matrix.invertM(invModel, 0, model, 0)
         }
         hitTest(dx, dy, dz)
@@ -178,7 +162,7 @@ class VrRenderer(
 
         // Reticle: head-locked, placed on the screen surface so the eyes converge on it.
         val d = if (hitOk) hitDistance * 0.98f else distance
-        val s = d * 0.009f
+        val s = d * 0.027f // quad holds the dot and the larger progress ring
         Matrix.setIdentityM(tmp, 0)
         Matrix.translateM(tmp, 0, 0f, 0f, -d)
         Matrix.scaleM(tmp, 0, s, s, s)
@@ -189,7 +173,7 @@ class VrRenderer(
         GLES20.glUseProgram(reticleProg)
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(reticleProg, "uMvp"), 1, false, tmp, 0)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(reticleProg, "uProg"), dwellProgress)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(reticleProg, "uOn"), if (hitOk || dragging) 1f else 0.45f)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(reticleProg, "uOn"), if (hitOk) 1f else 0.45f)
         val aQ = GLES20.glGetAttribLocation(reticleProg, "aPos")
         quad.position(0)
         GLES20.glVertexAttribPointer(aQ, 2, GLES20.GL_FLOAT, false, 8, quad)
@@ -329,10 +313,10 @@ class VrRenderer(
             void main() {
                 float r = length(vP);
                 vec4 c = vec4(0.0);
-                if (r < 0.30) c = vec4(vec3(uOn), 1.0);
-                else if (r < 0.42) c = vec4(0.0, 0.0, 0.0, 0.6);
+                if (r < 0.10) c = vec4(vec3(uOn), 1.0);
+                else if (r < 0.14) c = vec4(0.0, 0.0, 0.0, 0.6);
                 float ang = atan(vP.x, vP.y) / 6.2831853 + 0.5;
-                if (uProg > 0.0 && r > 0.62 && r < 0.92 && ang < uProg) c = vec4(0.2, 0.8, 1.0, 1.0);
+                if (uProg > 0.0 && r > 0.62 && r < 0.86) c = ang < uProg ? vec4(0.2, 0.8, 1.0, 1.0) : vec4(1.0, 1.0, 1.0, 0.25);
                 if (c.a == 0.0) discard;
                 gl_FragColor = c;
             }

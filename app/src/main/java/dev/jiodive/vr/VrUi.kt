@@ -1,9 +1,12 @@
 package dev.jiodive.vr
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -11,31 +14,41 @@ import android.speech.SpeechRecognizer
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Everything drawn on the virtual screen around the page: toolbar, settings and voice panels.
- * These are ordinary Android views inside the Presentation, so gaze clicks reach them exactly
- * like they reach the web page. No custom GL UI.
+ * Everything drawn on the virtual screen around the page: one small bar of large gaze targets and
+ * two panels (settings, voice). Ordinary Android views inside the Presentation: the app injects
+ * hover events at the gaze point, so whatever you look at lights up, and a press clicks it.
+ * Nothing here scrolls: every panel fits the 1920x1080 screen.
  */
 class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r: VrRenderer) {
 
     val root = FrameLayout(a).apply { setBackgroundColor(Color.BLACK) }
     val browserSlot = FrameLayout(a)
-    private val toolbar = LinearLayout(a)
+    private val bar = LinearLayout(a)
+    private val browseSet = LinearLayout(a)
+    private val watchSet = LinearLayout(a)
+    private val hint = label("", 26f).apply { gravity = Gravity.CENTER; setTextColor(Color.WHITE) }
     private val settings = LinearLayout(a)
+    private val lens = LinearLayout(a)
     private val voice = LinearLayout(a)
-    private val fpsLabel = text("-- fps", 18f)
+    private val fpsLabel = label("", 24f)
     private val hit = Rect()
+    private var watching = false
 
-    val controlsVisible get() = toolbar.visibility == View.VISIBLE
-    val panelOpen get() = settings.visibility == View.VISIBLE || voice.visibility == View.VISIBLE
+    val controlsVisible get() = bar.visibility == View.VISIBLE
+    val panelOpen get() = listOf(settings, lens, voice).any { it.visibility == View.VISIBLE }
+
+    /** Bottom of the page area in screen pixels (the page stops above the bar while browsing). */
+    val pageBottom get() = if (watching) root.height else root.height - BAR_SPACE
 
     fun setFps(fps: Int) {
         val t = "$fps fps"
@@ -45,102 +58,123 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
         }
     }
 
-    fun showControls() { toolbar.visibility = View.VISIBLE }
-    fun hideControls() { toolbar.visibility = View.INVISIBLE }
+    fun showControls() { bar.visibility = View.VISIBLE }
+    fun hideControls() { bar.visibility = View.INVISIBLE; hint.text = "" }
+
+    /** Watching full screen: media buttons, page fills the whole screen. Browsing: page buttons. */
+    fun setWatching(on: Boolean) {
+        if (on == watching) return
+        watching = on
+        browseSet.visibility = if (on) View.GONE else View.VISIBLE
+        watchSet.visibility = if (on) View.VISIBLE else View.GONE
+        (browserSlot.layoutParams as FrameLayout.LayoutParams).bottomMargin = if (on) 0 else BAR_SPACE
+        browserSlot.requestLayout()
+    }
 
     fun isOverControls(x: Float, y: Float): Boolean =
-        listOf(toolbar, settings, voice).any { v ->
+        listOf(bar, settings, lens, voice).any { v ->
             v.visibility == View.VISIBLE && v.getHitRect(hit).let { hit.contains(x.toInt(), y.toInt()) }
         }
 
-    // ------------------------------------------------------------ toolbar
-
-    private fun buildToolbar() {
-        toolbar.apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.argb(225, 16, 16, 20))
-            setPadding(8, 6, 8, 6)
-        }
-        val items = listOf<Pair<String, () -> Unit>>(
-            "◀" to { a.back() },
-            "▶" to { a.forward() },
-            "⌂" to { a.home() },
-            "⟳" to { a.reload() },
-            "▲" to { a.swipe(up = false) },
-            "▼" to { a.swipe(up = true) },
-            "⏯" to { a.mediaPlayPause() },
-            "−10" to { a.mediaSeek(-10) },
-            "+10" to { a.mediaSeek(10) },
-            "🔉" to { a.volume(false) },
-            "🔊" to { a.volume(true) },
-            "⛶" to { a.toggleVideoFill() },
-            "🎤" to { toggle(voice) },
-            "Move" to { a.startDrag() },
-            "⚙" to { toggle(settings) },
-        )
-        for ((label, action) in items) toolbar.addView(button(label, action), LinearLayout.LayoutParams(0, 84, if (label.length > 2) 1.6f else 1f).apply { setMargins(3, 0, 3, 0) })
-        toolbar.addView(fpsLabel, LinearLayout.LayoutParams(110, WRAP_CONTENT))
-        root.addView(toolbar, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
+    fun closePanels() {
+        settings.visibility = View.GONE; lens.visibility = View.GONE
+        if (voice.visibility == View.VISIBLE) { voice.visibility = View.GONE; stopListening() }
     }
 
-    private fun toggle(panel: View) {
-        val show = panel.visibility != View.VISIBLE
-        settings.visibility = View.GONE
-        voice.visibility = View.GONE
-        if (show) panel.visibility = View.VISIBLE
-        if (panel === voice && !show) stopListening()
+    fun openVoice() { closePanels(); voice.visibility = View.VISIBLE; listen() }
+
+    // ------------------------------------------------------------ bar
+
+    private fun buildBar() {
+        bar.apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        fun set(s: LinearLayout, vararg items: Triple<Int, String, () -> Unit>) = s.apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(14, 14, 14, 14)
+            background = GradientDrawable().apply { setColor(Color.argb(235, 18, 18, 24)); cornerRadius = 90f }
+            for ((icon, name, action) in items) addView(iconButton(icon, name, action), LinearLayout.LayoutParams(BTN, BTN).apply { setMargins(10, 0, 10, 0) })
+        }
+        set(browseSet,
+            Triple(R.drawable.ic_back, "Back") { a.back() },
+            Triple(R.drawable.ic_home, "Home") { closePanels(); a.home() },
+            Triple(R.drawable.ic_fullscreen, "Fill screen with the video") { a.toggleVideoFill() },
+            Triple(R.drawable.ic_mic, "Voice") { if (voice.visibility == View.VISIBLE) closePanels() else openVoice() },
+            Triple(R.drawable.ic_settings, "Settings") { val show = settings.visibility != View.VISIBLE; closePanels(); if (show) settings.visibility = View.VISIBLE },
+        )
+        set(watchSet,
+            Triple(R.drawable.ic_fullscreen_exit, "Exit full screen") { a.leaveFull() },
+            Triple(R.drawable.ic_rewind, "Back 10 s") { a.mediaSeek(-10) },
+            Triple(R.drawable.ic_play_pause, "Play / pause") { a.mediaPlayPause() },
+            Triple(R.drawable.ic_ffwd, "Forward 10 s") { a.mediaSeek(10) },
+            Triple(R.drawable.ic_vol_down, "Quieter") { a.volume(false) },
+            Triple(R.drawable.ic_vol_up, "Louder") { a.volume(true) },
+        ).visibility = View.GONE
+        bar.addView(hint, LinearLayout.LayoutParams(WRAP_CONTENT, 52))
+        bar.addView(browseSet, WRAP_CONTENT, WRAP_CONTENT)
+        bar.addView(watchSet, WRAP_CONTENT, WRAP_CONTENT)
+        root.addView(bar, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = 18 })
     }
 
     // ------------------------------------------------------------ settings
 
     private fun buildSettings() {
         panel(settings)
-        settings.addView(text("Screen", 26f))
-        settings.addView(row(
+        settings.addView(LinearLayout(a).apply {
+            addView(label("Settings", 34f).apply { setTextColor(Color.WHITE) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(fpsLabel)
+        })
+        settings.addView(label("Screen", 24f))
+        val presets = listOf(
             button("TV") { preset(1.8f, 2.5f, 0.15f) },
-            button("Large screen") { preset(3.2f, 3.0f, 0.35f) },
+            button("Large") { preset(3.2f, 3.0f, 0.35f) },
             button("Theatre") { preset(7.0f, 5.0f, 0.5f) },
-        ))
-        settings.addView(stepper("Size", { prefs.width }, { prefs.width = it.coerceIn(0.8f, 12f); shape() }, 0.2f, "%.1f m"))
-        settings.addView(stepper("Distance", { prefs.distance }, { prefs.distance = it.coerceIn(1f, 12f); shape() }, 0.25f, "%.2f m"))
-        settings.addView(stepper("Curve", { prefs.curve * 100 }, { prefs.curve = (it / 100).coerceIn(0f, 1f); shape() }, 5f, "%.0f %%"))
-        val dwellBtn = button("") { prefs.dwell = !prefs.dwell }
-        fun dwellLabel() { dwellBtn.text = if (prefs.dwell) "Dwell click: ON" else "Dwell click: OFF" }
-        dwellLabel()
-        dwellBtn.setOnClickListener { prefs.dwell = !prefs.dwell; dwellLabel() }
+        )
+        settings.addView(row(*presets.toTypedArray()))
         settings.addView(row(
-            button("Recenter") { a.recenter() },
-            dwellBtn,
-            button("Desktop/mobile site") { a.toggleDesktop() },
-            button("☆ Bookmark") { a.bookmarkCurrent() },
+            stepper("Size", { prefs.width }, { prefs.width = it.coerceIn(0.8f, 12f); shape() }, 0.2f, "%.1f m"),
+            stepper("Distance", { prefs.distance }, { prefs.distance = it.coerceIn(1f, 12f); shape() }, 0.25f, "%.1f m"),
+            stepper("Curve", { prefs.curve * 100 }, { prefs.curve = (it / 100).coerceIn(0f, 1f); shape() }, 10f, "%.0f %%"),
         ))
-        settings.addView(text("Lens calibration (JioDive)", 26f))
-        val lens = { a.applyLens() }
+        val dwell = button("") { }
+        fun dwellText() { dwell.text = if (prefs.dwell) "Look to click: on" else "Look to click: off" }
+        dwellText()
+        dwell.setOnClickListener { prefs.dwell = !prefs.dwell; dwellText() }
         settings.addView(row(
-            stepper("Lens gap (IPD)", { prefs.ipd }, { prefs.ipd = it.coerceIn(50f, 80f); lens() }, 0.5f, "%.1f mm"),
-            stepper("Screen-lens", { prefs.screenToLens }, { prefs.screenToLens = it.coerceIn(20f, 70f); lens() }, 0.5f, "%.1f mm"),
+            dwell,
+            button("Desktop / mobile site") { a.toggleDesktop() },
+            button("Bookmark page") { a.bookmarkCurrent(); closePanels() },
+            button("Lens setup") { settings.visibility = View.GONE; lens.visibility = View.VISIBLE },
         ))
-        settings.addView(row(
-            stepper("Vertical", { prefs.trayToLens }, { prefs.trayToLens = it.coerceIn(10f, 60f); lens() }, 0.5f, "%.1f mm"),
-            stepper("Field of view", { prefs.fov }, { prefs.fov = it.coerceIn(30f, 70f); lens() }, 1f, "%.0f°"),
+        settings.addView(label("Hold the headset button for 3 seconds to bring the screen in front of you.", 22f))
+        root.addView(settings, FrameLayout.LayoutParams(1480, WRAP_CONTENT, Gravity.CENTER).apply { bottomMargin = BAR_SPACE / 2 })
+    }
+
+    private fun buildLens() {
+        panel(lens)
+        lens.addView(label("Lens setup (JioDive)", 34f).apply { setTextColor(Color.WHITE) })
+        val apply = { a.applyLens() }
+        lens.addView(row(
+            stepper("Lens gap", { prefs.ipd }, { prefs.ipd = it.coerceIn(50f, 80f); apply() }, 0.5f, "%.1f mm"),
+            stepper("Screen to lens", { prefs.screenToLens }, { prefs.screenToLens = it.coerceIn(20f, 70f); apply() }, 0.5f, "%.1f mm"),
         ))
-        settings.addView(row(
-            stepper("Distortion k1", { prefs.k1 }, { prefs.k1 = it.coerceIn(-1f, 2f); lens() }, 0.02f, "%.2f"),
-            stepper("Distortion k2", { prefs.k2 }, { prefs.k2 = it.coerceIn(-1f, 2f); lens() }, 0.02f, "%.2f"),
+        lens.addView(row(
+            stepper("Vertical", { prefs.trayToLens }, { prefs.trayToLens = it.coerceIn(10f, 60f); apply() }, 0.5f, "%.1f mm"),
+            stepper("Field of view", { prefs.fov }, { prefs.fov = it.coerceIn(30f, 70f); apply() }, 1f, "%.0f°"),
         ))
-        settings.addView(row(
-            button("DRM test page") { a.go(MainActivity.DIAG); toggle(settings) },
-            button("Close") { toggle(settings) },
+        lens.addView(row(
+            stepper("Distortion k1", { prefs.k1 }, { prefs.k1 = it.coerceIn(-1f, 2f); apply() }, 0.02f, "%.2f"),
+            stepper("Distortion k2", { prefs.k2 }, { prefs.k2 = it.coerceIn(-1f, 2f); apply() }, 0.02f, "%.2f"),
         ))
-        root.addView(settings, FrameLayout.LayoutParams(1300, WRAP_CONTENT, Gravity.CENTER).apply { bottomMargin = 60 })
+        lens.addView(row(button("Done") { lens.visibility = View.GONE; settings.visibility = View.VISIBLE }))
+        root.addView(lens, FrameLayout.LayoutParams(1480, WRAP_CONTENT, Gravity.CENTER).apply { bottomMargin = BAR_SPACE / 2 })
     }
 
     private fun preset(w: Float, d: Float, c: Float) {
         prefs.width = w; prefs.distance = d; prefs.curve = c
         shape()
-        // Refresh stepper labels.
-        root.removeView(settings); settings.removeAllViews(); buildSettings(); settings.visibility = View.VISIBLE
+        steppers.forEach { it() }
     }
 
     private fun shape() {
@@ -150,16 +184,9 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
     // ------------------------------------------------------------ voice
 
     private var recognizer: SpeechRecognizer? = null
-    private val heard = text("", 30f).apply { minHeight = 120; setTextColor(Color.WHITE) }
-    private val status = text("", 20f)
+    private val heard = label("", 34f).apply { minHeight = 130; setTextColor(Color.WHITE) }
+    private val status = label("", 24f)
     private val langBtn = button("") { }
-
-    init {
-        root.addView(browserSlot, MATCH_PARENT, MATCH_PARENT)
-        buildToolbar()
-        buildSettings()
-        buildVoice()
-    }
 
     private fun buildVoice() {
         panel(voice)
@@ -167,23 +194,26 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
             prefs.lang = if (prefs.lang == "en-IN") "hi-IN" else "en-IN"; langLabel(); listen()
         }
         langLabel()
-        voice.addView(row(langBtn, status))
+        voice.addView(LinearLayout(a).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(status, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(langBtn, LinearLayout.LayoutParams(360, ROW_H))
+        })
         voice.addView(heard)
         voice.addView(row(
-            button("🎤 Listen / Retry") { listen() },
-            button("Search / Go") { heard.text.toString().takeIf { it.isNotBlank() }?.let { a.go(it); toggle(voice) } },
+            button("Listen again") { listen() },
+            button("Search / go") { heard.text.toString().takeIf { it.isNotBlank() }?.let { a.go(it); closePanels() } },
             button("Type into page") { typeHeard() },
         ))
         voice.addView(row(
-            button("⌫") { a.pageKey(KeyEvent.KEYCODE_DEL) },
-            button("Enter ⏎") { a.pageKey(KeyEvent.KEYCODE_ENTER) },
-            button("Close") { toggle(voice) },
+            button("Delete") { a.pageKey(KeyEvent.KEYCODE_DEL) },
+            button("Enter") { a.pageKey(KeyEvent.KEYCODE_ENTER) },
         ))
-        voice.addView(text("Never use voice for passwords. Log in in normal mode.", 16f))
-        root.addView(voice, FrameLayout.LayoutParams(1200, WRAP_CONTENT, Gravity.CENTER).apply { bottomMargin = 60 })
+        voice.addView(label("Never say passwords. Log in on the phone screen, outside VR.", 20f))
+        root.addView(voice, FrameLayout.LayoutParams(1300, WRAP_CONTENT, Gravity.CENTER).apply { bottomMargin = BAR_SPACE / 2 })
     }
 
-    private fun langLabel() { langBtn.text = if (prefs.lang == "en-IN") "Language: English (IN) → हिंदी" else "भाषा: हिंदी → English" }
+    private fun langLabel() { langBtn.text = if (prefs.lang == "en-IN") "English → हिंदी" else "हिंदी → English" }
 
     private fun typeHeard() {
         val t = heard.text.toString()
@@ -191,7 +221,7 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
         a.typeIntoPage(t) { res ->
             status.text = when (res) {
                 "ok" -> "Typed."
-                "password" -> "Refused: password field. Use normal mode."
+                "password" -> "Refused: password field. Use the phone screen."
                 "nofocus", "nofield" -> "Click a text box on the page first."
                 else -> "Could not type here."
             }
@@ -210,15 +240,15 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
             override fun onEndOfSpeech() { status.text = "Processing…" }
             override fun onError(e: Int) {
                 status.text = when (e) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Didn't catch that. Retry."
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission needed (grant it in normal mode)."
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Network error. Retry."
-                    else -> "Speech error $e. Retry."
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Didn't catch that."
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission needed (allow it outside VR)."
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Network error."
+                    else -> "Speech error $e."
                 }
             }
             override fun onResults(b: Bundle) {
                 b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { heard.text = it }
-                status.text = "Check the text, then choose an action."
+                status.text = "Choose what to do with it."
             }
             override fun onPartialResults(b: Bundle) {
                 b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { heard.text = it }
@@ -236,46 +266,92 @@ class VrUi(private val a: MainActivity, private val prefs: Prefs, private val r:
 
     // ------------------------------------------------------------ view helpers
 
+    /** Dark shape that turns accent blue while you look at it (hover comes from the gaze). */
+    private fun gazeBg(radius: Float, oval: Boolean = false): Drawable {
+        fun shape(c: Int) = GradientDrawable().apply {
+            setColor(c)
+            if (oval) shape = GradientDrawable.OVAL else cornerRadius = radius
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_hovered), shape(ACCENT))
+            addState(intArrayOf(), shape(Color.rgb(42, 42, 52)))
+        }
+    }
+
+    private fun iconButton(icon: Int, name: String, onClick: () -> Unit) = ImageView(a).apply {
+        setImageResource(icon)
+        imageTintList = ColorStateList.valueOf(Color.WHITE)
+        setPadding(36, 36, 36, 36)
+        background = gazeBg(0f, oval = true)
+        contentDescription = name
+        isClickable = true
+        setOnClickListener { onClick() }
+        setOnHoverListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_HOVER_ENTER -> hint.text = name
+                MotionEvent.ACTION_HOVER_EXIT -> if (hint.text == name) hint.text = ""
+            }
+            false
+        }
+    }
+
     private fun panel(p: LinearLayout) = p.apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(28, 20, 28, 20)
-        background = GradientDrawable().apply { setColor(Color.argb(240, 22, 22, 28)); cornerRadius = 24f }
+        setPadding(40, 28, 40, 32)
+        background = GradientDrawable().apply { setColor(Color.rgb(20, 20, 26)); cornerRadius = 36f }
         visibility = View.GONE
+        isClickable = true // a press on the panel background must not fall through to the page
     }
 
-    private fun text(s: String, sp: Float) = TextView(a).apply {
-        text = s; setTextColor(Color.rgb(200, 200, 210)); setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-        gravity = Gravity.CENTER_VERTICAL; setPadding(8, 8, 8, 8)
+    private fun label(s: String, sp: Float) = TextView(a).apply {
+        text = s; setTextColor(Color.rgb(170, 170, 184)); setTextSize(TypedValue.COMPLEX_UNIT_PX, sp)
+        gravity = Gravity.CENTER_VERTICAL; setPadding(8, 10, 8, 10)
     }
 
-    private fun pill(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = 16f }
-
-    private fun button(label: String, onClick: () -> Unit) = Button(a).apply {
-        text = label; isAllCaps = false; setTextColor(Color.WHITE)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-        isSingleLine = true
-        background = pill(Color.rgb(48, 48, 58)); setPadding(10, 0, 10, 0)
-        minWidth = 0; minimumWidth = 0
+    private fun button(text: String, onClick: () -> Unit) = TextView(a).apply {
+        this.text = text; setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_PX, 30f)
+        gravity = Gravity.CENTER; isSingleLine = true
+        background = gazeBg(24f)
+        isClickable = true
         setOnClickListener { onClick() }
     }
 
     private fun row(vararg views: View) = LinearLayout(a).apply {
-        orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        for (v in views) addView(v, LinearLayout.LayoutParams(0, if (v is Button) 84 else WRAP_CONTENT, 1f).apply { setMargins(6, 6, 6, 6) })
+        for (v in views) addView(v, LinearLayout.LayoutParams(0, ROW_H, 1f).apply { setMargins(8, 8, 8, 8) })
     }
 
-    /** "Label [−] value [+]" with big gaze targets. */
-    private fun stepper(label: String, get: () -> Float, set: (Float) -> Unit, step: Float, fmt: String): View {
-        val value = text(fmt.format(get()), 22f).apply { gravity = Gravity.CENTER; setTextColor(Color.WHITE) }
-        fun change(d: Float) { set(get() + d); value.text = fmt.format(get()) }
+    private val steppers = mutableListOf<() -> Unit>()
+
+    /** "Label  [−] value [+]" with large gaze targets. */
+    private fun stepper(name: String, get: () -> Float, set: (Float) -> Unit, step: Float, fmt: String): View {
+        val value = label("", 30f).apply { gravity = Gravity.CENTER; setTextColor(Color.WHITE) }
+        val refresh = { value.text = fmt.format(get()) }
+        refresh(); steppers += refresh
+        fun change(d: Float) { set(get() + d); refresh() }
         return LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(text(label, 20f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.3f))
-            addView(button("−") { change(-step) }, LinearLayout.LayoutParams(90, 84))
+            addView(label(name, 24f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.2f))
+            addView(button("−") { change(-step) }, LinearLayout.LayoutParams(ROW_H, ROW_H))
             addView(value, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(button("+") { change(step) }, LinearLayout.LayoutParams(90, 84))
+            addView(button("+") { change(step) }, LinearLayout.LayoutParams(ROW_H, ROW_H))
         }
+    }
+
+    // Last in the class: building the views uses the properties declared above.
+    init {
+        root.addView(browserSlot, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { bottomMargin = BAR_SPACE })
+        buildBar()
+        buildSettings()
+        buildLens()
+        buildVoice()
+    }
+
+    companion object {
+        const val BTN = 128
+        const val ROW_H = 96
+        /** Screen pixels kept free under the page for the bar while browsing. */
+        const val BAR_SPACE = 216
+        val ACCENT = Color.rgb(10, 143, 207)
     }
 }

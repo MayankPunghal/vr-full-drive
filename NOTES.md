@@ -41,7 +41,7 @@ different key, Android refuses to install an update over the old app.
   tested) -> (u, v) -> synthetic touch DOWN/UP dispatched into the Presentation's root view.
   Any tap on the phone screen = click (no reliance on tap position, long-press or hold).
 - High refresh rate: on entering VR the window requests the display mode with the highest refresh
-  rate at the current resolution (`HighRefresh.bestModeId`). FPS is shown in the toolbar (green at
+  rate at the current resolution (`HighRefresh.bestModeId`). FPS is shown in the settings panel (green at
   85+). Target: the panel's maximum (likely 120 Hz), never under 90.
 - Lens calibration: `Lens.kt` builds a Cardboard `DeviceParams` proto from the settings panel
   (IPD, screen-to-lens, vertical/tray, FOV, k1, k2) and writes it with
@@ -69,9 +69,13 @@ different key, Android refuses to install an update over the old app.
 - Desktop user agent: Chrome on Linux desktop, same Chrome version as the installed WebView,
   toggled per site (host list in settings).
 - Dwell click works only on our own controls, never on the page or video.
-- Controls in VR: always shown on normal pages. In full-screen viewing (site fullscreen or the
-  toolbar fill button) they hide 1.2 s after you look away and come back when you look down (bottom
-  fifth of the screen or below) or at them. A tap never just reveals controls; it always clicks.
+- VR controls (Dec 2026 revamp, after phone feedback "no stupid buttons, nothing scrollable"): one
+  bar of five large icon buttons (back, home, fill, voice, settings), swapped for playback buttons
+  in full-screen viewing, where it hides 1.2 s after you look away and returns when you look down.
+  Gaze is sent as mouse hover, so buttons and page links light up under the dot. A press under
+  0.6 s clicks; holding 3 s recenters (yaw only: the screen stays upright and level). Pages scroll
+  when you look at their top or bottom 12% for 0.5 s. Home in VR is a fixed one-screen grid sized
+  in vh/vw. A press outside an open panel closes it. Screen drag ("Move") was removed.
 - Exit VR is not in the VR view: it is a corner button on the phone screen (top-left in landscape,
   outside the lenses), so it can only be pressed with the phone out of the headset. Back also exits.
 - Screen position is not saved across sessions (head-tracker yaw is arbitrary at start); the

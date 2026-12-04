@@ -60,6 +60,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.UserAgentMetadata
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import com.google.cardboard.sdk.CardboardView
 import org.json.JSONObject
 
@@ -76,6 +79,7 @@ class MainActivity : AppCompatActivity() {
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var defaultUa = ""
     private var desktopUa = ""
+    private var defaultUaMeta: UserAgentMetadata? = null
 
     // VR mode state.
     private var vr: VrSession? = null
@@ -134,6 +138,7 @@ class MainActivity : AppCompatActivity() {
         defaultUa = settings.userAgentString
         val chrome = Regex("Chrome/[\\d.]+").find(defaultUa)?.value ?: "Chrome/140.0.0.0"
         desktopUa = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) $chrome Safari/537.36"
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) defaultUaMeta = WebSettingsCompat.getUserAgentMetadata(settings)
         val wv = this
         CookieManager.getInstance().apply { setAcceptCookie(true); setAcceptThirdPartyCookies(wv, true) }
 
@@ -198,9 +203,17 @@ class MainActivity : AppCompatActivity() {
 
     /** Sets the per-site user agent; returns true if it changed (caller must reload). */
     private fun applyUa(url: Uri): Boolean {
-        val want = if (url.host?.let { prefs.isDesktop(it) } == true) desktopUa else defaultUa
+        val desktop = url.host?.let { prefs.isDesktop(it) } == true
+        val want = if (desktop) desktopUa else defaultUa
         if (web.settings.userAgentString == want) return false
         web.settings.userAgentString = want
+        // Keep the client hints (Sec-CH-UA-*) consistent with the user agent, as Chrome does for
+        // "Desktop site". A Linux UA with "Android, mobile" hints looks like two devices to a site
+        // and can end the login session.
+        defaultUaMeta?.let { m ->
+            WebSettingsCompat.setUserAgentMetadata(web.settings,
+                if (desktop) UserAgentMetadata.Builder(m).setPlatform("Linux").setPlatformVersion("").setModel("").setMobile(false).build() else m)
+        }
         return true
     }
 
@@ -224,6 +237,7 @@ class MainActivity : AppCompatActivity() {
             "play" -> url.getQueryParameter("u")?.let { playLocal(Uri.parse(it)) }
             "remove-video" -> url.getQueryParameter("u")?.let { prefs.removeVideo(it); web.reload() }
             "diag" -> web.loadUrl(DIAG)
+            "voice" -> vr?.ui?.openVoice()
         }
     }
 
@@ -370,6 +384,9 @@ class MainActivity : AppCompatActivity() {
         var ticking = true
         var dwellStart = 0L; var dwellX = 0f; var dwellY = 0f
         var lastControlsSeen = SystemClock.uptimeMillis()
+        var pressStart = 0L; var pressLong = false
+        var hoverX = -1f; var hoverY = -1f
+        var edgeSince = 0L; var scrollDir = 0
 
         fun onTexture(st: SurfaceTexture) {
             if (vr !== this) return
@@ -439,9 +456,18 @@ class MainActivity : AppCompatActivity() {
             override fun onInterceptTouchEvent(ev: MotionEvent) = true
             @SuppressLint("ClickableViewAccessibility")
             override fun onTouchEvent(ev: MotionEvent): Boolean {
-                if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-                    val b = exitButton
-                    if (ev.x >= b.left && ev.x <= b.right && ev.y >= b.top && ev.y <= b.bottom) exitVr() else onHeadsetTap()
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        val b = exitButton
+                        if (ev.x >= b.left && ev.x <= b.right && ev.y >= b.top && ev.y <= b.bottom) exitVr()
+                        else { s.pressStart = SystemClock.uptimeMillis(); s.pressLong = false }
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        val held = SystemClock.uptimeMillis() - s.pressStart
+                        if (s.pressStart != 0L && !s.pressLong && held < TAP_MS) onHeadsetTap()
+                        s.pressStart = 0L
+                    }
+                    MotionEvent.ACTION_CANCEL -> s.pressStart = 0L
                 }
                 return true
             }
@@ -480,11 +506,14 @@ class MainActivity : AppCompatActivity() {
     private fun onHeadsetTap() {
         val s = vr ?: return
         val r = s.renderer
-        if (r.dragging) { r.dragging = false; return }
-        if (s.ui == null) return
-        android.util.Log.d("JioDive", "tap hitOk=${r.hitOk} u=${r.hitU} v=${r.hitV}")
-        if (r.hitOk) click(r.hitU * VD_W, r.hitV * VD_H)
+        val ui = s.ui ?: return
+        if (!r.hitOk) return
+        val x = r.hitU * VD_W; val y = r.hitV * VD_H
+        // With a panel open, a press anywhere outside it closes the panel instead of clicking the page.
+        if (ui.panelOpen && !ui.isOverControls(x, y)) ui.closePanels() else click(x, y)
     }
+
+    fun leaveFull() { if (videoFill) toggleVideoFill() else back() }
 
     fun click(x: Float, y: Float) {
         val root = vr?.ui?.root ?: return
@@ -493,22 +522,34 @@ class MainActivity : AppCompatActivity() {
         root.postDelayed({ inject(root, MotionEvent.ACTION_UP, x, y, down) }, 60)
     }
 
-    /** Vertical swipe on the page centre; works on sites with inner scroll containers too. */
-    fun swipe(up: Boolean) {
-        val root = vr?.ui?.root ?: return
-        val x = VD_W / 2f; val y0 = VD_H * 0.5f; val dy = (if (up) 1 else -1) * VD_H * 0.35f
-        val down = SystemClock.uptimeMillis()
-        inject(root, MotionEvent.ACTION_DOWN, x, y0, down)
-        for (i in 1..8) root.postDelayed({ inject(root, MotionEvent.ACTION_MOVE, x, y0 + dy * i / 8, down) }, i * 16L)
-        root.postDelayed({ inject(root, MotionEvent.ACTION_UP, x, y0 + dy, down) }, 9 * 16L)
-    }
-
     private fun inject(target: View, action: Int, x: Float, y: Float, downTime: Long) {
         val ev = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
         ev.source = InputDevice.SOURCE_TOUCHSCREEN
         target.dispatchTouchEvent(ev)
         ev.recycle()
     }
+
+    /** Mouse hover at the gaze point: our buttons light up and pages get :hover, like a pointer. */
+    private fun hover(target: View, action: Int, x: Float, y: Float) {
+        val now = SystemClock.uptimeMillis()
+        val ev = MotionEvent.obtain(now, now, action, x, y, 0)
+        ev.source = InputDevice.SOURCE_MOUSE
+        target.dispatchGenericMotionEvent(ev)
+        ev.recycle()
+    }
+
+    /**
+     * Scrolls the page while you look at its top or bottom edge. dir is CSS px per animation frame
+     * (0 stops). Scrolls the scrollable box under the gaze, else the page, inside the page itself.
+     */
+    private fun pageScroll(dir: Int, u: Float, v: Float) = js(
+        "(function(d,u,v){var s=window.__jdS;if(!s){s=window.__jdS={d:0};" +
+            "s.f=function(){if(!s.d)return;s.t.scrollBy(0,s.d);requestAnimationFrame(s.f)}}" +
+            "if(d&&!s.d){var e=document.elementFromPoint(u*innerWidth,v*innerHeight),r=document.scrollingElement||document.documentElement;" +
+            "while(e&&e!==document.body&&e!==document.documentElement){var o=getComputedStyle(e).overflowY;" +
+            "if((o=='auto'||o=='scroll')&&e.scrollHeight>e.clientHeight)break;e=e.parentElement}" +
+            "s.t=(e&&e!==document.body&&e!==document.documentElement)?e:r;s.d=d;requestAnimationFrame(s.f)}else s.d=d})($dir,$u,$v)"
+    )
 
     /** Per-frame UI-thread work while in VR: dwell clicks, auto-hide, FPS label. */
     private val tick = object : Choreographer.FrameCallback {
@@ -525,12 +566,34 @@ class MainActivity : AppCompatActivity() {
             // Full-screen viewing (site fullscreen or our video fill): controls show only while you look
             // down (bottom of the screen or below) or at the controls, and hide 1.2 s after you look away.
             val fullView = customView != null || videoFill || player != null
-            if (!fullView || ui.panelOpen || r.lookingDown || (r.hitOk && ui.isOverControls(x, y))) s.lastControlsSeen = now
+            ui.setWatching(fullView)
+            val overControls = r.hitOk && ui.isOverControls(x, y)
+            if (!fullView || ui.panelOpen || r.lookingDown || overControls) s.lastControlsSeen = now
             if (now - s.lastControlsSeen > 1200) { if (ui.controlsVisible) ui.hideControls() }
             else if (!ui.controlsVisible) ui.showControls()
 
+            // Gaze hover.
+            if (r.hitOk) {
+                if (kotlin.math.abs(x - s.hoverX) + kotlin.math.abs(y - s.hoverY) > 3f) {
+                    hover(ui.root, if (s.hoverX < 0) MotionEvent.ACTION_HOVER_ENTER else MotionEvent.ACTION_HOVER_MOVE, x, y)
+                    s.hoverX = x; s.hoverY = y
+                }
+            } else if (s.hoverX >= 0) { hover(ui.root, MotionEvent.ACTION_HOVER_EXIT, s.hoverX, s.hoverY); s.hoverX = -1f; s.hoverY = -1f }
+
+            // Look at the top or bottom edge of a page (not at our controls) for 0.5 s to scroll it.
+            val pageH = ui.pageBottom.toFloat()
+            val edge = when {
+                !r.hitOk || fullView || ui.panelOpen || overControls || y > pageH -> 0
+                y < pageH * EDGE -> -1
+                y > pageH * (1 - EDGE) -> 1
+                else -> 0
+            }
+            if (edge == 0) s.edgeSince = 0L else if (s.edgeSince == 0L) s.edgeSince = now
+            val want = if (edge != 0 && now - s.edgeSince > 500) edge * SCROLL_PX else 0
+            if (want != s.scrollDir) { s.scrollDir = want; pageScroll(want, x / VD_W, y / pageH) }
+
             // Dwell-to-click, only on our own controls (never on the page or video).
-            if (prefs.dwell && r.hitOk && ui.controlsVisible && ui.isOverControls(x, y)) {
+            if (prefs.dwell && overControls && ui.controlsVisible) {
                 if (s.dwellStart == 0L || kotlin.math.hypot(x - s.dwellX, y - s.dwellY) > 24f) {
                     s.dwellStart = now; s.dwellX = x; s.dwellY = y
                 }
@@ -538,6 +601,16 @@ class MainActivity : AppCompatActivity() {
                 if (p >= 1f) { click(x, y); s.dwellStart = now }
                 r.dwellProgress = p.coerceIn(0f, 1f)
             } else { s.dwellStart = 0L; r.dwellProgress = 0f }
+
+            // Hold the headset button: the reticle ring fills, and at 3 s the screen comes to where you look.
+            if (s.pressStart != 0L && !s.pressLong) {
+                val held = now - s.pressStart
+                if (held >= RECENTER_MS) {
+                    s.pressLong = true; r.dwellProgress = 0f
+                    recenter()
+                    window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                } else if (held > TAP_MS) r.dwellProgress = (held - TAP_MS).toFloat() / (RECENTER_MS - TAP_MS)
+            }
         }
     }
 
@@ -583,7 +656,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun recenter() { vr?.renderer?.recenterRequested = true }
-    fun startDrag() { vr?.renderer?.dragging = true }
     fun applyLens() {
         Lens.save(this, prefs)
         vr?.cardboard?.loadDeviceParams()
@@ -673,6 +745,10 @@ class MainActivity : AppCompatActivity() {
         const val VD_H = 1080
         const val VD_DPI = 240
         const val DWELL_MS = 1200L
+        const val TAP_MS = 600L          // a press shorter than this is a click
+        const val RECENTER_MS = 3000L    // hold this long to recenter
+        const val EDGE = 0.12f           // top/bottom share of the page that scrolls when looked at
+        const val SCROLL_PX = 5          // CSS px per animation frame
 
         // Phone-mode colours.
         val C_BAR = Color.rgb(14, 14, 18)
@@ -711,10 +787,16 @@ class Prefs(c: Context) {
 
     // Streaming sites refuse to play on their phone sites ("use the app"), so they start on the desktop site.
     private val defaultDesktop = setOf("www.netflix.com", "www.primevideo.com", "www.crunchyroll.com", "www.hotstar.com")
-    fun isDesktop(host: String) = host in (sp.getStringSet("desktop", defaultDesktop)!!)
+    // A listed host also covers its domain and subdomains (www.netflix.com covers netflix.com and
+    // help.netflix.com), so the user agent does not flip in the middle of a login.
+    fun isDesktop(host: String) = sp.getStringSet("desktop", defaultDesktop)!!.any { covers(it, host) }
+    private fun covers(entry: String, host: String): Boolean {
+        val d = entry.removePrefix("www.")
+        return host == entry || host == d || host.endsWith(".$d")
+    }
     fun setDesktop(host: String, on: Boolean) {
         val s = sp.getStringSet("desktop", defaultDesktop)!!.toMutableSet()
-        if (on) s += host else s -= host
+        if (on) s += host else s.removeAll { covers(it, host) }
         sp.edit().putStringSet("desktop", s).apply()
     }
 
