@@ -36,6 +36,8 @@
     <a class="tile" style="background:#1f3a8a" href="https://www.hotstar.com/in">JioHotstar</a>
     <a class="tile" style="background:#e00000" href="https://www.youtube.com/">YouTube</a>
   </div>
+  <h2>Phone videos</h2>
+  <ul id="vids"><li><a href="jiodive://videos">Choose a video from phone storage…</a></li></ul>
   <h2>Bookmarks</h2>
   <ul id="bm"><li class="muted">None yet. Use ☆ to add the current page.</li></ul>
   <h2>Tools</h2>
@@ -49,6 +51,18 @@ function go(e) {
   var url = /^https?:\/\//.test(t) ? t : (t.indexOf(' ') < 0 && t.indexOf('.') > 0 ? 'https://' + t
             : 'https://www.google.com/search?q=' + encodeURIComponent(t));
   location.href = url;
+}
+// Called by the app with recently played phone videos (newest first).
+function renderVideos(list) {
+  var ul = document.getElementById('vids');
+  list.forEach(function (v) {
+    var li = document.createElement('li');
+    var a = document.createElement('a'); a.textContent = '▶ ' + v.title;
+    a.href = 'jiodive://play?u=' + encodeURIComponent(v.url);
+    var x = document.createElement('a'); x.className = 'x'; x.textContent = '✕';
+    x.href = 'jiodive://remove-video?u=' + encodeURIComponent(v.url);
+    li.appendChild(a); li.appendChild(x); ul.appendChild(li);
+  });
 }
 // Called by the app after load with the saved bookmarks.
 function renderBookmarks(list) {

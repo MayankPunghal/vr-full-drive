@@ -41,6 +41,12 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -85,6 +91,7 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
+                    player != null -> closeLocal()
                     customView != null -> web.webChromeClient?.onHideCustomView()
                     vr != null -> exitVr()
                     web.canGoBack() -> web.goBack()
@@ -137,7 +144,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 if (vr == null) address.setText(if (url.startsWith(ASSET_ORIGIN)) "" else url)
                 when (url) {
-                    HOME -> view.evaluateJavascript("renderBookmarks(${prefs.bookmarksJson()})", null)
+                    HOME -> view.evaluateJavascript("renderBookmarks(${prefs.bookmarksJson()});renderVideos(${prefs.videosJson()})", null)
                     DIAG -> view.evaluateJavascript("setNative(${Diagnostics.nativeInfo(this@MainActivity)})", null)
                 }
             }
@@ -192,6 +199,9 @@ class MainActivity : AppCompatActivity() {
         if (web.url != HOME) return // only the home page may use app links
         when (url.host) {
             "remove-bookmark" -> url.getQueryParameter("u")?.let { prefs.removeBookmark(it); web.reload() }
+            "videos" -> if (vr == null) pickVideo.launch(arrayOf("video/*"))
+            "play" -> url.getQueryParameter("u")?.let { playLocal(Uri.parse(it)) }
+            "remove-video" -> url.getQueryParameter("u")?.let { prefs.removeVideo(it); web.reload() }
             "diag" -> web.loadUrl(DIAG)
         }
     }
@@ -235,6 +245,7 @@ class MainActivity : AppCompatActivity() {
             addView(btn("◀") { if (web.canGoBack()) web.goBack() }, lp())
             addView(btn("☆") { bookmarkCurrent() }, lp())
             addView(btn("PC site") { toggleDesktop() }, lp())
+            addView(btn("Videos") { pickVideo.launch(arrayOf("video/*")) }, lp())
             addView(vrButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
         }
         val bar = LinearLayout(this).apply {
@@ -414,7 +425,7 @@ class MainActivity : AppCompatActivity() {
 
             // Full-screen viewing (site fullscreen or our video fill): controls show only while you look
             // down (bottom of the screen or below) or at the controls, and hide 1.2 s after you look away.
-            val fullView = customView != null || videoFill
+            val fullView = customView != null || videoFill || player != null
             if (!fullView || ui.panelOpen || r.lookingDown || (r.hitOk && ui.isOverControls(x, y))) s.lastControlsSeen = now
             if (now - s.lastControlsSeen > 1200) { if (ui.controlsVisible) ui.hideControls() }
             else if (!ui.controlsVisible) ui.showControls()
@@ -435,8 +446,8 @@ class MainActivity : AppCompatActivity() {
 
     fun js(code: String) = web.evaluateJavascript(code, null)
 
-    fun mediaPlayPause() = js("(function(){var v=$BIGGEST_VIDEO;if(v){v.paused?v.play():v.pause()}})()")
-    fun mediaSeek(sec: Int) = js("(function(){var v=$BIGGEST_VIDEO;if(v){v.currentTime+=$sec}})()")
+    fun mediaPlayPause() = player?.let { if (it.isPlaying) it.pause() else it.play() } ?: js("(function(){var v=$BIGGEST_VIDEO;if(v){v.paused?v.play():v.pause()}})()")
+    fun mediaSeek(sec: Int) = player?.let { it.seekTo((it.currentPosition + sec * 1000L).coerceAtLeast(0)) } ?: js("(function(){var v=$BIGGEST_VIDEO;if(v){v.currentTime+=$sec}})()")
     fun volume(up: Boolean) = getSystemService(AudioManager::class.java)
         .adjustStreamVolume(AudioManager.STREAM_MUSIC, if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
 
@@ -450,7 +461,7 @@ class MainActivity : AppCompatActivity() {
             "z-index:2147483647!important;background:#000!important;object-fit:contain!important}';document.head.appendChild(s);return 'on'})()"
     ) { videoFill = it == "\"on\"" }
 
-    fun back() { if (customView != null) web.webChromeClient?.onHideCustomView() else if (web.canGoBack()) web.goBack() }
+    fun back() { if (player != null) closeLocal() else if (customView != null) web.webChromeClient?.onHideCustomView() else if (web.canGoBack()) web.goBack() }
     fun forward() { if (web.canGoForward()) web.goForward() }
     fun reload() = web.reload()
     fun home() = go(HOME)
@@ -483,6 +494,45 @@ class MainActivity : AppCompatActivity() {
 
     fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
+    // ---------------------------------------------------------------- videos from phone storage
+
+    private var player: ExoPlayer? = null
+    private var playerView: PlayerView? = null
+
+    // System file picker: covers Downloads, gallery and any other storage, no storage permission needed.
+    private val pickVideo = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "Video"
+        prefs.addVideo(name, uri.toString())
+        playLocal(uri)
+    }
+
+    /** Plays a local video over the page, inside browserFrame, so it moves into VR with it. */
+    fun playLocal(uri: Uri) {
+        closeLocal()
+        val p = ExoPlayer.Builder(this).build()
+        val v = layoutInflater.inflate(R.layout.local_player, browserFrame, false) as PlayerView
+        v.player = p
+        browserFrame.addView(v)
+        player = p; playerView = v
+        p.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                toast("Can't play this video: ${error.errorCodeName}")
+                closeLocal()
+            }
+        })
+        p.setMediaItem(MediaItem.fromUri(uri))
+        p.prepare()
+        p.play()
+    }
+
+    fun closeLocal() {
+        player?.release(); player = null
+        playerView?.let { browserFrame.removeView(it) }; playerView = null
+    }
+
     // ---------------------------------------------------------------- lifecycle
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -495,6 +545,11 @@ class MainActivity : AppCompatActivity() {
         vr?.cardboard?.onResume()
     }
 
+    override fun onStop() {
+        player?.pause() // screen off or app left: don't keep playing a movie unseen
+        super.onStop()
+    }
+
     override fun onPause() {
         vr?.cardboard?.onPause()
         CookieManager.getInstance().flush()
@@ -503,6 +558,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        closeLocal()
         exitVr()
         web.destroy()
         super.onDestroy()
@@ -552,6 +608,20 @@ class Prefs(c: Context) {
         val s = sp.getStringSet("desktop", emptySet())!!.toMutableSet()
         if (on) s += host else s -= host
         sp.edit().putStringSet("desktop", s).apply()
+    }
+
+    fun videosJson(): String = sp.getString("videos", "[]")!!
+    fun addVideo(name: String, uri: String) {
+        val a = org.json.JSONArray(videosJson())
+        val out = org.json.JSONArray().put(JSONObject().put("title", name).put("url", uri))
+        for (i in 0 until a.length()) if (a.getJSONObject(i).getString("url") != uri && out.length() < 12) out.put(a.getJSONObject(i))
+        sp.edit().putString("videos", out.toString()).apply()
+    }
+    fun removeVideo(uri: String) {
+        val a = org.json.JSONArray(videosJson())
+        val out = org.json.JSONArray()
+        for (i in 0 until a.length()) if (a.getJSONObject(i).getString("url") != uri) out.put(a.getJSONObject(i))
+        sp.edit().putString("videos", out.toString()).apply()
     }
 
     fun bookmarksJson(): String = sp.getString("bookmarks", "[]")!!

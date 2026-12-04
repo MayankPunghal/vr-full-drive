@@ -14,6 +14,17 @@ Toolchain on this PC (Windows 11): JDK 17 (`C:\Program Files\Java\jdk-17`), Andr
 37.0.0, NDK 29.0.14206865 (version Cardboard v1.36.0 expects), CMake 3.22.1, Gradle 9.8.0
 (wrapper), AGP 9.2.0 with built-in Kotlin. Unit test: `.\gradlew.bat :app:testDebugUnitTest`.
 
+## Releases (automatic)
+
+Every push to `main` runs `.github/workflows/release.yml`: unit test, signed release APK, GitHub
+Release `v0.1.<run number>` with `jiodive-vr-v0.1.<run>.apk` attached. Download it from the repo's
+Releases page on the phone and install. versionCode = run number, so each release updates the last.
+
+Signing key: `%USERPROFILE%\.jiodive\release.jks` (password in the git-ignored
+`keystore.properties`). CI gets the same key from repo secrets `KEYSTORE_BASE64`,
+`SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`. Back the keystore up: with a
+different key, Android refuses to install an update over the old app.
+
 ## Architecture (as built)
 
 - `MainActivity.kt`: single activity. One `WebView` lives in `browserFrame`, which is moved
@@ -38,6 +49,11 @@ Toolchain on this PC (Windows 11): JDK 17 (`C:\Program Files\Java\jdk-17`), Andr
 - Home and DRM test pages are app assets served from `https://appassets.androidplatform.net`
   (`WebViewAssetLoader`), so they are a secure context and EME works there. No JavaScript bridge
   is exposed to web pages; the app pushes data into its own pages with `evaluateJavascript`.
+
+- Phone videos: Home > "Choose a video from phone storage" opens the system picker
+  (`OpenDocument`, no storage permission needed). The app keeps a persistable read grant and lists
+  the last 12 on Home. Playback is Media3 ExoPlayer in a `PlayerView` (texture view) placed in
+  `browserFrame`, so it shows on the VR screen like a page; a headset tap toggles play/pause.
 
 ## Decisions
 

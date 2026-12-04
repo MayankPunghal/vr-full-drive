@@ -7,3 +7,5 @@ local.properties
 .externalNativeBuild/
 captures/
 build.log
+keystore.properties
+*.jks
