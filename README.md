@@ -10,7 +10,7 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-OpenGL_ES-7f52ff?style=for-the-badge&logo=kotlin&logoColor=white&labelColor=111111)
 ![Cardboard SDK](https://img.shields.io/badge/VR-Cardboard_SDK-ff6f00?style=for-the-badge&labelColor=111111)
 
-**[⬇ Download the APK](https://github.com/MayankPunghal/vr-full-drive/releases/latest)** &nbsp;·&nbsp; **[⚡ Quick start](#quick-start)** &nbsp;·&nbsp; **[✨ Features](#what-you-get)** &nbsp;·&nbsp; **[🎮 Controls](#controls-in-the-headset)** &nbsp;·&nbsp; **[🛠 Build it yourself](#build-it-yourself)**
+**[â¬ Download the APK](https://github.com/MayankPunghal/vr-full-drive/releases/latest)** &nbsp;Â·&nbsp; **[â¡ Quick start](#quick-start)** &nbsp;Â·&nbsp; **[â¨ Features](#what-you-get)** &nbsp;Â·&nbsp; **[ð® Controls](#controls-in-the-headset)** &nbsp;Â·&nbsp; **[ð  Build it yourself](#build-it-yourself)**
 
 </div>
 
@@ -36,9 +36,9 @@
 ## What you get
 
 - **A floating screen in VR** that stays put in the room while you look around. Pick **TV**, **Large** or **Theatre** size, or set size, distance and curve yourself.
-- **Point and press.** A dot follows your gaze and the app's buttons light up under it; press the headset's button (it taps the screen) to click it. Home and every panel fit on one screen, so nothing needs scrolling. To scroll a web page, press **Scroll**, look at the content, press to grab it, move your head to drag it, and press again to let go; rows and carousels drag sideways the same way. While a video plays the dot hides once your head is still, and comes back when you turn your head about 12° or press (that press only brings the dot back). Optional **dwell click** for the app's own buttons: hold your gaze for a moment and it clicks.
+- **Point and press.** A dot follows your gaze and the app's buttons light up under it; press the headset's button (it taps the screen) to click it. Home and every panel fit on one screen, so nothing needs scrolling. To scroll a web page, press **Scroll**, look at the content, press to grab it, move your head to drag it, and press again to let go; rows and carousels drag sideways the same way. While a video plays the dot hides once your head is still, and comes back when you turn your head about 12Â° or press (that press only brings the dot back). Optional **dwell click** for the app's own buttons: hold your gaze for a moment and it clicks.
 - **Six buttons, not fifteen.** Browsing: back, home, scroll, fill screen, voice, settings. In full-screen video the bar swaps to playback buttons, fades after a second and comes back when you **look down**.
-- **Streaming sites and YouTube** one tap from Home: Netflix, Prime Video, Crunchyroll, JioHotstar, YouTube, or any address. Streaming sites open on their desktop version (their phone sites only say "use the app"); switch any site with ⋮ → **Desktop site**.
+- **Streaming sites and YouTube** one tap from Home: Netflix, Prime Video, Crunchyroll, JioHotstar, YouTube, or any address. Streaming sites open on their desktop version (their phone sites only say "use the app"); switch any site with â® â **Desktop site**.
 - **Your own videos.** Play a downloaded movie or a clip from your gallery on the big screen. Pick it once; it stays in the **Phone videos** list on Home.
 - **Playback buttons** in full-screen video: exit full screen, back and forward 10 seconds, play/pause, volume.
 - **Voice search and typing** in English (India) and Hindi. Press a text box on a page (a site's search box, say) and the app listens and types what you say into it; from the microphone button or the Home **Search** tile it becomes a web search. It refuses password boxes.
@@ -100,6 +100,8 @@ Watch your laptop's screen on the big VR screen while you type and use the mouse
 
 Video goes straight from the laptop to the phone over your Wi-Fi with WebRTC (up to 1080p at 60 fps, H.264, hardware encoded where the laptop supports it); nothing passes through the internet. Expect a delay of about a tenth of a second: fine for desktop work and video, not for fast games.
 
+**In the headset, press to zoom:** a press doubles the size around the point you look at; press again to zoom out. A whole laptop desktop is small on a phone VR screen, so for reading text also set Windows display scaling to 150–200% (Settings › System › Display) or the Large or Theatre screen preset. The laptop page shows what is being sent (resolution, frame rate, Mbps).
+
 - Netflix, Prime and other protected video playing on the laptop shows black when captured. That is the platform's protection; watch those services in the app instead.
 - Android 17 asks once for **local network access** when you open Laptop. Allow it (the prompt cannot show inside the headset, so open Laptop once outside VR). Without it, the laptop times out.
 - The phone listens on port 8787 only while the Laptop page is open. Five wrong codes lock it until you open the page again.
@@ -116,7 +118,7 @@ What that means in practice:
 
 - In **normal mode** these services behave like they do in any Android browser.
 - In **VR mode** the page is drawn onto the 3D screen. Video protected at the hardware level can show as **black** there. That is the platform protecting the content as designed, not a bug to work around.
-- How each service behaves depends on the service and the phone. The app has a built-in test page: **Home → Tools → DRM / playback test page** shows which protection levels your phone supports.
+- How each service behaves depends on the service and the phone. The app has a built-in test page: **Home â Tools â DRM / playback test page** shows which protection levels your phone supports.
 
 Your own videos, YouTube and other unprotected video always show in VR.
 
@@ -126,7 +128,7 @@ Your own videos, YouTube and other unprotected video always show in VR.
 
 Every headset is a little different. If the picture looks doubled, blurry at the edges or curved:
 
-1. In VR open **⚙**.
+1. In VR open **â**.
 2. Adjust **IPD** (distance between your eyes, in mm) until the two images merge comfortably.
 3. Adjust **Screen-lens** and **Vertical** until the picture is sharp and centred.
 4. Adjust **k1** / **k2** until straight lines at the edges of the screen look straight.
@@ -164,7 +166,7 @@ Nothing is manual: push, wait a few minutes, download from Releases.
 
 ### Signing key
 
-Android only installs an update over an existing app when both were signed with the same key. The workflow reads the key from four repository secrets (**Settings → Secrets and variables → Actions**):
+Android only installs an update over an existing app when both were signed with the same key. The workflow reads the key from four repository secrets (**Settings â Secrets and variables â Actions**):
 
 | Secret | Value |
 |---|---|
@@ -190,11 +192,11 @@ Paste the clipboard into `KEYSTORE_BASE64` and add the other three. For local re
 
 ```
  WebView (the real browser)
-     │  drawn into
- Virtual display 1920×1080  ──►  SurfaceTexture  ──►  OpenGL: curved screen mesh
-     ▲                                                     │  Cardboard SDK:
-     │  synthetic touch at (u, v)                          │  head tracking, lens
- Gaze ray ──► hit test on the curved screen ◄── head pose ◄┘  distortion, two eyes
+     â  drawn into
+ Virtual display 1920Ã1080  âââº  SurfaceTexture  âââº  OpenGL: curved screen mesh
+     â²                                                     â  Cardboard SDK:
+     â  synthetic touch at (u, v)                          â  head tracking, lens
+ Gaze ray âââº hit test on the curved screen âââ head pose ââ  distortion, two eyes
 ```
 
 - One `WebView` moves between the phone layout and a virtual display, so the page, login session and playback carry on across mode switches.
@@ -250,11 +252,11 @@ Built and tested on the Android emulator. **Not yet tested on a real phone and h
 - **The VR picture is tilted or drifting.** Drift is corrected with the phone's compass; if the screen still wanders, calibrate the compass (wave the phone in a figure 8) or look where you want it and hold the headset button for 3 seconds. Keep the phone still for a second when entering VR.
 - **The headset button doesn't click.** The button must reach the screen. Check the phone sits fully in the headset; any touch on the screen counts as a click.
 - **A streaming video is black in VR but plays in normal mode.** That is DRM protection, see [About streaming services and DRM](#about-streaming-services-and-drm).
-- **A site looks like a phone site, or says "use the app".** Tap ⋮ → **Desktop site** (phone) or ⚙ → **Desktop/mobile** (VR) for that site.
+- **A site looks like a phone site, or says "use the app".** Tap â® â **Desktop site** (phone) or â â **Desktop/mobile** (VR) for that site.
 - **The app closed or VR would not start.** Open the app again: it shows a crash report. Tap **Copy** or **Share** and send it to the developer.
-- **Passwords are not offered or saved.** Android Settings → Passwords (or Autofill service): pick Google or your password manager.
+- **Passwords are not offered or saved.** Android Settings â Passwords (or Autofill service): pick Google or your password manager.
 - **Voice does nothing.** Allow the microphone in Android settings, and make sure Google's speech service is installed.
-- **Android blocks the install.** Allow "install unknown apps" for your browser once. If Play Protect asks, choose **More details → Install anyway**.
+- **Android blocks the install.** Allow "install unknown apps" for your browser once. If Play Protect asks, choose **More details â Install anyway**.
 
 ## Credits
 

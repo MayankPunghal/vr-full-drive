@@ -14,10 +14,15 @@
   p { margin: 0; font-size: 3.6vh; color: #8c8c9a; }
   b { color: #fff; }
   #code { font-size: 14vh; font-weight: 700; letter-spacing: .2em; color: #fff; }
+  video { transition: transform .25s ease-out; }
+  #tip { position: fixed; left: 50%; bottom: 4vh; transform: translateX(-50%); padding: 1.4vh 2.4vw; border-radius: 2vh;
+         background: rgba(0,0,0,.75); color: #fff; font-size: 3vh; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #tip.show { opacity: 1; }
 </style>
 </head>
 <body>
 <video id="v" autoplay playsinline></video>
+<div id="tip">Press to zoom in where you look. Press again to zoom out.</div>
 <div id="help">
   <h1>Laptop screen</h1>
   <p>1. On the laptop, open <b id="addr">…</b> in Chrome. It downloads <b>jiodive-cast.html</b>.</p>
@@ -55,6 +60,7 @@ function castOffer(sdp) {
   pc = new RTCPeerConnection();
   pc.ontrack = function (e) {
     if ("jitterBufferTarget" in e.receiver) e.receiver.jitterBufferTarget = 0; // lowest delay
+    if ("playoutDelayHint" in e.receiver) e.receiver.playoutDelayHint = 0;
     if (v.srcObject !== e.streams[0]) v.srcObject = e.streams[0];
   };
   var me = pc;
@@ -78,7 +84,19 @@ function gathered(p) {
     setTimeout(done, 3000);
   });
 }
-v.onplaying = function () { document.body.classList.add("on"); };
+v.onplaying = function () { document.body.classList.add("on"); tip(); };
+// A whole laptop desktop is small in the headset: a press zooms 2x around the point you look at
+// (that point stays put), the next press zooms back out.
+var zoomed = false, tipShown = false;
+v.onclick = function (e) {
+  zoomed = !zoomed;
+  if (zoomed) v.style.transformOrigin = e.clientX + "px " + e.clientY + "px";
+  v.style.transform = zoomed ? "scale(2)" : "";
+};
+function tip() {
+  if (tipShown) return; tipShown = true;
+  $("tip").classList.add("show"); setTimeout(function () { $("tip").classList.remove("show"); }, 5000);
+}
 </script>
 </body>
 </html>

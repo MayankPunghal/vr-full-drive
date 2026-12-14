@@ -41,6 +41,27 @@ function stop() {
   if (pc) pc.close();
   stream = pc = null; busy(false);
 }
+// Start the video at a high bitrate instead of ramping up from ~300 kbps over many seconds (Chrome's
+// own SDP parameters, applied to the video section only).
+function boost(sdp) {
+  return sdp.split(/(?=^m=)/m).map(function (sec) {
+    return /^m=video/.test(sec) ? sec.replace(/^(a=fmtp:\d+ (?!apt=).*?)(\r?)$/gm, "$1;x-google-start-bitrate=15000;x-google-min-bitrate=5000;x-google-max-bitrate=40000$2") : sec;
+  }).join("");
+}
+// What is actually being sent, every 2 s, so a blurry picture can be traced to its cause.
+function report(p, s) {
+  var last = null;
+  var t = setInterval(async function () {
+    if (p !== pc) return clearInterval(t);
+    var r = null; (await s.getStats()).forEach(function (x) { if (x.type === "outbound-rtp") r = x; });
+    if (!r) return;
+    var mbps = last ? ((r.bytesSent - last.bytesSent) * 8 / ((r.timestamp - last.timestamp) * 1000)).toFixed(1) : "?";
+    last = r;
+    say("Casting " + r.frameWidth + "x" + r.frameHeight + " at " + (r.framesPerSecond || 0) + " fps, " + mbps + " Mbps" +
+      (r.qualityLimitationReason && r.qualityLimitationReason !== "none" ? " (limited by " + r.qualityLimitationReason + ")" : "") +
+      ". Keep this tab open; you can minimise it.");
+  }, 2000);
+}
 function gathered(p) {
   return new Promise(function (done) {
     if (p.iceGatheringState === "complete") return done();
@@ -61,7 +82,7 @@ $("go").onclick = async function () {
   } catch (e) { stream = null; return say("Sharing was cancelled."); }
   busy(true);
   var video = stream.getVideoTracks()[0];
-  video.contentHint = "motion";           // keep the frame rate up rather than the sharpness
+  video.contentHint = "detail";           // desktop text: keep it sharp; Wi-Fi has the bandwidth for 60 fps too
   video.onended = function () { stop(); say("Sharing ended."); };
   try {
     var p = pc = new RTCPeerConnection();
@@ -88,14 +109,15 @@ $("go").onclick = async function () {
       await sleep(250);
       var a = await fetch(PHONE + "/answer?code=" + code);
       if (a.status === 200) {
-        await p.setRemoteDescription({ type: "answer", sdp: await a.text() });
+        await p.setRemoteDescription({ type: "answer", sdp: boost(await a.text()) });
         var s = p.getSenders().find(function (x) { return x.track && x.track.kind === "video"; });
         var prm = s.getParameters();
         if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
-        prm.encodings[0].maxBitrate = 20000000;
+        prm.encodings[0].maxBitrate = 40000000;
         prm.encodings[0].maxFramerate = 60;
-        prm.degradationPreference = "maintain-framerate";
+        prm.degradationPreference = "balanced";
         await s.setParameters(prm).catch(function () {});
+        report(p, s);
         return;
       }
     }

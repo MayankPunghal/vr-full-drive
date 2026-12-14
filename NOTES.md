@@ -98,6 +98,12 @@ different key, Android refuses to install an update over the old app.
   Emulator test: Chrome's tab capture into the emulator connected, 1640x1080 at 61 fps, H.264 on the
   laptop GPU (D3D12 encoder). Over adb forward the laptop address is 127.0.0.1, so the emulator test
   needs Chrome's `--disable-features=WebRtcHideLocalIpsWithMdns`; on real Wi-Fi it does not.
+  v0.1.10-11 after the phone test: Android 17 needs ACCESS_LOCAL_NETWORK (without it TCP from the
+  laptop timed out; the emulator is API 36 and did not show this). Phone Wi-Fi power save gave
+  110-150 ms pings, so a WIFI_MODE_FULL_LOW_LATENCY lock is held while the Laptop page is open.
+  contentHint is "detail" (was "motion", which traded sharpness for fps), the answer SDP gets
+  x-google start/min/max bitrates so the stream does not ramp up from ~300 kbps, and a press zooms
+  2x around the gaze point.
 - Exit VR is not in the VR view: it is a corner button on the phone screen (top-left in landscape,
   outside the lenses), so it can only be pressed with the phone out of the headset. Back also exits.
 - Screen position is not saved across sessions (head-tracker yaw is arbitrary at start); the

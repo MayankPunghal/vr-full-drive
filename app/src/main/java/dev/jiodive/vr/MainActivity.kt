@@ -758,10 +758,17 @@ class MainActivity : AppCompatActivity() {
         }
         if (c.host.isEmpty()) { c.close(); js("noNetwork()"); return } // mobile data only: a laptop cannot reach it
         cast = c
+        wifiLock.acquire()
         js("setInfo(" + JSONObject.quote("http://${c.host}:${CastServer.PORT}") + ",'${c.code}')")
     }
 
-    private fun stopCast() { cast?.close(); cast = null }
+    private fun stopCast() { cast?.close(); cast = null; if (wifiLock.isHeld) wifiLock.release() }
+
+    // Phone Wi-Fi power saving delays packets by 100+ ms; this lock turns it off while the Laptop page is open.
+    private val wifiLock by lazy {
+        (applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager)
+            .createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "jiodive:cast").apply { setReferenceCounted(false) }
+    }
 
     // The page answers asynchronously; poll its window.__answer for up to 6 s.
     private fun onCastOffer(sdp: String) {
