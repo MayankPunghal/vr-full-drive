@@ -94,13 +94,14 @@ Picked videos are listed under **Phone videos** on Home for next time. Playback 
 
 Watch your laptop's screen on the big VR screen while you type and use the mouse on the laptop as usual. It is view only: the headset shows the screen, the laptop keeps its own keyboard and mouse.
 
-1. Phone and laptop on the same Wi-Fi. In the app, open **Laptop** on Home (VR) or **Laptop screen over Wi-Fi** under Tools (phone). It shows an address such as `http://192.168.1.5:8787` and a 4-digit code.
+1. Phone and laptop on the same Wi-Fi (or the laptop connected to the phone's hotspot). In the app, open **Laptop** on Home (VR) or **Laptop screen over Wi-Fi** under Tools (phone). It shows an address such as `http://192.168.1.5:8787` and a 4-digit code.
 2. On the laptop, open that address in Chrome or Edge. It downloads `jiodive-cast.html`. Open that file (it works from the Downloads folder).
 3. Enter the code, press **Share screen**, choose **Entire screen** and tick **Share system audio**.
 
 Video goes straight from the laptop to the phone over your Wi-Fi with WebRTC (up to 1080p at 60 fps, H.264, hardware encoded where the laptop supports it); nothing passes through the internet. Expect a delay of about a tenth of a second: fine for desktop work and video, not for fast games.
 
 - Netflix, Prime and other protected video playing on the laptop shows black when captured. That is the platform's protection; watch those services in the app instead.
+- Android 17 asks once for **local network access** when you open Laptop. Allow it (the prompt cannot show inside the headset, so open Laptop once outside VR). Without it, the laptop times out.
 - The phone listens on port 8787 only while the Laptop page is open. Five wrong codes lock it until you open the page again.
 - If the phone gets a new Wi-Fi address, download the sender file again from the new address.
 - System audio plays from the phone. Mute the laptop if you hear it twice.

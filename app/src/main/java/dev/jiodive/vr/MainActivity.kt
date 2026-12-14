@@ -746,10 +746,17 @@ class MainActivity : AppCompatActivity() {
     /** Laptop page open: start the LAN cast server and show its address and code on the page. */
     private fun startCast() {
         stopCast()
+        // Android 17 blocks home-network traffic (connections just time out) until the user allows it.
+        if (android.os.Build.VERSION.SDK_INT >= 37 && checkSelfPermission(LOCAL_NET) != PackageManager.PERMISSION_GRANTED) {
+            if (vr == null) requestPermissions(arrayOf(LOCAL_NET), REQ_LOCAL_NET) // no system dialogs in the headset
+            js("needPermission(${vr != null})")
+            return
+        }
         val page = assets.open("cast-sender.html").bufferedReader().use { it.readText() }
         val c = try { CastServer(page) { sdp -> runOnUiThread { onCastOffer(sdp) } } } catch (e: java.io.IOException) {
             js("say('Could not start: '+" + JSONObject.quote(e.message ?: "port busy") + ")"); return
         }
+        if (c.host.isEmpty()) { c.close(); js("noNetwork()"); return } // mobile data only: a laptop cannot reach it
         cast = c
         js("setInfo(" + JSONObject.quote("http://${c.host}:${CastServer.PORT}") + ",'${c.code}')")
     }
@@ -817,6 +824,12 @@ class MainActivity : AppCompatActivity() {
         intent.dataString?.let { go(it) }
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode != REQ_LOCAL_NET || web.url != LAPTOP) return
+        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) startCast() else js("permissionDenied()")
+    }
+
     override fun onResume() {
         super.onResume()
         vr?.cardboard?.onResume()
@@ -849,6 +862,8 @@ class MainActivity : AppCompatActivity() {
         const val HOME = "$ASSET_ORIGIN/assets/home.html"
         const val DIAG = "$ASSET_ORIGIN/assets/diag.html"
         const val LAPTOP = "$ASSET_ORIGIN/assets/laptop.html"
+        const val LOCAL_NET = "android.permission.ACCESS_LOCAL_NETWORK"
+        const val REQ_LOCAL_NET = 2
 
         // Virtual screen the browser renders into. 1920x1080 at 240 dpi = 1280x720 CSS pixels.
         const val VD_W = 1920

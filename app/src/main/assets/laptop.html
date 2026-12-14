@@ -31,6 +31,22 @@
 var pc, v = document.getElementById("v");
 function $(id) { return document.getElementById(id); }
 function setInfo(addr, code) { $("addr").textContent = addr; $("code").textContent = code; }
+function noNetwork() {
+  $("help").innerHTML = "<h1>Connect to Wi-Fi first</h1>" +
+    "<p>This phone is on mobile data only, so the laptop cannot reach it.</p>" +
+    "<p>Join the same Wi-Fi as the laptop, <b>or</b> turn on this phone's hotspot and connect the laptop to it.</p>" +
+    "<p>Then open Laptop again.</p>";
+}
+function needPermission(inVr) {
+  $("help").innerHTML = "<h1>Allow local network access</h1>" + (inVr
+    ? "<p>Android asks this once, and its prompt cannot show in the headset.</p><p>Take the phone out, press <b>Exit VR</b>, open Laptop again and press <b>Allow</b>.</p>"
+    : "<p>Press <b>Allow</b> in Android's prompt so the laptop can reach this phone on your Wi-Fi.</p>");
+}
+function permissionDenied() {
+  $("help").innerHTML = "<h1>Local network access is off</h1>" +
+    "<p>The laptop cannot reach this phone without it.</p>" +
+    "<p>Turn it on in Settings › Apps › JioDive VR › Permissions, then open Laptop again.</p>";
+}
 function say(t) { $("st").textContent = t; document.body.classList.remove("on"); }
 function castOffer(sdp) {
   if (pc) pc.close();

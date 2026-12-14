@@ -20,7 +20,7 @@ import kotlin.concurrent.thread
  * Five wrong codes lock the server until the Laptop page is opened again.
  */
 class CastServer(senderPage: String, private val onOffer: (String) -> Unit) {
-    val host: String = lanIp() ?: "?"
+    val host: String = lanIp() ?: ""
     val code = (1000 + SecureRandom().nextInt(9000)).toString()
     private val sender = senderPage.replace("__PHONE__", "$host:$PORT")
     private val sock = ServerSocket(PORT)
