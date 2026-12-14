@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laptop screen</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #ececf2; font: 16px/1.45 system-ui, sans-serif; }
+  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; display: none; }
+  .on video { display: block; }
+  .on #help { display: none; }
+  #help { position: fixed; inset: 0; display: grid; place-content: center; gap: 2.6vh; padding: 0 8vw; text-align: center; }
+  h1 { margin: 0; font-size: 6vh; }
+  p { margin: 0; font-size: 3.6vh; color: #8c8c9a; }
+  b { color: #fff; }
+  #code { font-size: 14vh; font-weight: 700; letter-spacing: .2em; color: #fff; }
+</style>
+</head>
+<body>
+<video id="v" autoplay playsinline></video>
+<div id="help">
+  <h1>Laptop screen</h1>
+  <p>1. On the laptop, open <b id="addr">…</b> in Chrome. It downloads <b>jiodive-cast.html</b>.</p>
+  <p>2. Open that file, enter this code, choose <b>Entire screen</b> and <b>Share system audio</b>.</p>
+  <div id="code">····</div>
+  <p id="st">Waiting for the laptop on this Wi-Fi.</p>
+</div>
+<script>
+// The app fills in the address and code (setInfo), hands over the laptop's offer (castOffer) and reads
+// window.__answer back. No bridge: the app talks to this page with evaluateJavascript only.
+var pc, v = document.getElementById("v");
+function $(id) { return document.getElementById(id); }
+function setInfo(addr, code) { $("addr").textContent = addr; $("code").textContent = code; }
+function say(t) { $("st").textContent = t; document.body.classList.remove("on"); }
+function castOffer(sdp) {
+  if (pc) pc.close();
+  window.__answer = "";
+  say("Connecting…");
+  pc = new RTCPeerConnection();
+  pc.ontrack = function (e) {
+    if ("jitterBufferTarget" in e.receiver) e.receiver.jitterBufferTarget = 0; // lowest delay
+    if (v.srcObject !== e.streams[0]) v.srcObject = e.streams[0];
+  };
+  var me = pc;
+  pc.onconnectionstatechange = function () {
+    if (me !== pc) return;
+    if (pc.connectionState === "failed" || pc.connectionState === "closed" || pc.connectionState === "disconnected")
+      say("The laptop stopped sharing. Press Share screen on the laptop to connect again.");
+  };
+  pc.setRemoteDescription({ type: "offer", sdp: sdp })
+    .then(function () { return pc.createAnswer(); })
+    .then(function (a) { return me.setLocalDescription(a); })
+    .then(function () { return gathered(me); })
+    .then(function () { window.__answer = me.localDescription.sdp; })
+    .catch(function (e) { say("Could not connect: " + e.message); });
+}
+// One offer and one answer, no trickle: wait until all candidates are in the description.
+function gathered(p) {
+  return new Promise(function (done) {
+    if (p.iceGatheringState === "complete") return done();
+    p.addEventListener("icegatheringstatechange", function () { if (p.iceGatheringState === "complete") done(); });
+    setTimeout(done, 3000);
+  });
+}
+v.onplaying = function () { document.body.classList.add("on"); };
+</script>
+</body>
+</html>

@@ -87,6 +87,17 @@ different key, Android refuses to install an update over the old app.
 - Gaze dot hides while watching (full screen or a big playing video) after 2 s of a still head;
   it returns on a 12 degree move or a press, and that press does not click. Pressing a page text box opens voice typing into it. Home in VR is a fixed one-screen grid sized
   in vh/vw. A press outside an open panel closes it. Screen drag ("Move") was removed.
+- Laptop casting (v0.1.9), view only: the user keeps the laptop's own keyboard and mouse. The
+  laptop's Chrome captures the screen (getDisplayMedia) and sends WebRTC straight to the app's
+  `laptop.html`. `CastServer` (plain ServerSocket, port 8787, only while that page is open) serves the
+  sender page as a download and relays one offer and one answer (no trickle ICE), gated by a 4-digit
+  code (5 wrong codes lock it). The sender is a downloaded file because getDisplayMedia needs a secure
+  context and file:// is one; http://phone-ip is not. The app talks to its page with
+  evaluateJavascript only (it polls `window.__answer`), so still no JS bridge. Chrome hides host IPs
+  as mDNS `.local` names; the server swaps them for the real addresses it sees, so no mDNS is needed.
+  Emulator test: Chrome's tab capture into the emulator connected, 1640x1080 at 61 fps, H.264 on the
+  laptop GPU (D3D12 encoder). Over adb forward the laptop address is 127.0.0.1, so the emulator test
+  needs Chrome's `--disable-features=WebRtcHideLocalIpsWithMdns`; on real Wi-Fi it does not.
 - Exit VR is not in the VR view: it is a corner button on the phone screen (top-left in landscape,
   outside the lenses), so it can only be pressed with the phone out of the headset. Back also exits.
 - Screen position is not saved across sessions (head-tracker yaw is arbitrary at start); the

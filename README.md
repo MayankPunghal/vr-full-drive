@@ -90,6 +90,23 @@ Picked videos are listed under **Phone videos** on Home for next time. Playback 
 
 ---
 
+## Your laptop's screen in the headset
+
+Watch your laptop's screen on the big VR screen while you type and use the mouse on the laptop as usual. It is view only: the headset shows the screen, the laptop keeps its own keyboard and mouse.
+
+1. Phone and laptop on the same Wi-Fi. In the app, open **Laptop** on Home (VR) or **Laptop screen over Wi-Fi** under Tools (phone). It shows an address such as `http://192.168.1.5:8787` and a 4-digit code.
+2. On the laptop, open that address in Chrome or Edge. It downloads `jiodive-cast.html`. Open that file (it works from the Downloads folder).
+3. Enter the code, press **Share screen**, choose **Entire screen** and tick **Share system audio**.
+
+Video goes straight from the laptop to the phone over your Wi-Fi with WebRTC (up to 1080p at 60 fps, H.264, hardware encoded where the laptop supports it); nothing passes through the internet. Expect a delay of about a tenth of a second: fine for desktop work and video, not for fast games.
+
+- Netflix, Prime and other protected video playing on the laptop shows black when captured. That is the platform's protection; watch those services in the app instead.
+- The phone listens on port 8787 only while the Laptop page is open. Five wrong codes lock it until you open the page again.
+- If the phone gets a new Wi-Fi address, download the sender file again from the new address.
+- System audio plays from the phone. Mute the laptop if you hear it twice.
+
+---
+
 ## About streaming services and DRM
 
 Paid streaming services protect their videos with DRM (Widevine). This app does **not** bypass, strip or weaken DRM, and never will. It uses the phone's normal Android WebView, exactly like any browser.
@@ -189,6 +206,7 @@ app/src/main/java/dev/jiodive/vr/
   MainActivity.kt   browser, normal/VR switching, input, playback, phone videos, settings storage
   VrRenderer.kt     OpenGL renderer: curved screen, reticle, gaze hit test
   VrUi.kt           VR toolbar, settings panel, voice panel
+  CastServer.kt     laptop casting: LAN connection setup (WebRTC offer/answer), sender page download
   Support.kt        lens profile, high-refresh mode, device diagnostics
 app/src/main/assets/ home page and DRM test page
 third_party/cardboard/ Google Cardboard SDK (vendored, small patches listed in THIRD_PARTY.md)
@@ -206,6 +224,7 @@ More detail, design decisions and test results: [NOTES.md](NOTES.md).
 - Web pages get no access to the app; websites cannot call into it.
 - Web permission requests are denied, except protected-media (DRM) playback, which is allowed only for the site you opened yourself.
 - The microphone is used only while the voice panel is open.
+- Laptop casting listens on the local network (port 8787) only while the Laptop page is open, and needs the code shown in the app. Only connection setup passes through it; the video goes directly between laptop and phone.
 
 ---
 
@@ -218,6 +237,7 @@ Built and tested on the Android emulator. **Not yet tested on a real phone and h
 - [x] Screen presets, hold-to-recenter, lens calibration
 - [x] Voice search and typing (English India, Hindi)
 - [x] Videos from phone storage
+- [x] Laptop screen over Wi-Fi (view only)
 - [x] Automatic signed releases
 - [ ] Real-phone check: frame rate, comfort, heat and battery
 - [ ] Real-phone check: each streaming service in VR

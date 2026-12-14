@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cast this screen to JioDive</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0b0f; color: #ececf2; font: 16px/1.5 system-ui, sans-serif; }
+  main { width: min(440px, 90vw); }
+  h1 { font-size: 24px; margin: 0 0 8px; }
+  p { color: #8c8c9a; margin: 0 0 16px; }
+  b { color: #ececf2; }
+  input, button { font: inherit; font-size: 20px; padding: 12px 16px; border-radius: 12px; border: 1px solid #24242c; }
+  input { width: 7ch; background: #16161c; color: #fff; letter-spacing: .2em; text-align: center; }
+  button { background: #0a6d9e; color: #fff; border: 0; cursor: pointer; }
+  button.stop { background: #b3261e; }
+  #st { margin-top: 16px; color: #ececf2; min-height: 3em; }
+  small { color: #8c8c9a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cast this screen to JioDive</h1>
+  <p>Phone: <b>__PHONE__</b>, on the same Wi-Fi. Enter the code shown in the headset.</p>
+  <input id="code" inputmode="numeric" maxlength="4" placeholder="0000" autofocus>
+  <button id="go">Share screen</button>
+  <button id="stop" class="stop" hidden>Stop</button>
+  <p id="st"></p>
+  <small>Pick <b>Entire screen</b> and tick <b>Share system audio</b>. Netflix, Prime and other protected
+    videos show black when captured; watch those in the JioDive app instead. If the phone's address changes,
+    open http://(new address):8787 again to get a new copy of this page.</small>
+</main>
+<script>
+var PHONE = "http://__PHONE__", pc = null, stream = null;
+var $ = function (id) { return document.getElementById(id); };
+function say(t) { $("st").textContent = t; }
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function busy(on) { $("go").hidden = on; $("stop").hidden = !on; }
+function stop() {
+  if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+  if (pc) pc.close();
+  stream = pc = null; busy(false);
+}
+function gathered(p) {
+  return new Promise(function (done) {
+    if (p.iceGatheringState === "complete") return done();
+    p.addEventListener("icegatheringstatechange", function () { if (p.iceGatheringState === "complete") done(); });
+    setTimeout(done, 3000);
+  });
+}
+$("stop").onclick = function () { stop(); say("Stopped."); };
+$("code").onkeydown = function (e) { if (e.key === "Enter") $("go").click(); };
+$("go").onclick = async function () {
+  var code = $("code").value.trim();
+  if (!/^\d{4}$/.test(code)) return say("Enter the 4-digit code from the headset.");
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { ideal: 60, max: 60 }, width: { max: 1920 }, height: { max: 1080 } },
+      audio: true, systemAudio: "include", selfBrowserSurface: "exclude"
+    });
+  } catch (e) { stream = null; return say("Sharing was cancelled."); }
+  busy(true);
+  var video = stream.getVideoTracks()[0];
+  video.contentHint = "motion";           // keep the frame rate up rather than the sharpness
+  video.onended = function () { stop(); say("Sharing ended."); };
+  try {
+    var p = pc = new RTCPeerConnection();
+    stream.getTracks().forEach(function (t) {
+      var tr = p.addTransceiver(t, { direction: "sendonly", streams: [stream] });
+      if (t.kind === "video" && tr.setCodecPreferences && RTCRtpSender.getCapabilities) {
+        // H.264 first: the phone decodes it in hardware.
+        var c = RTCRtpSender.getCapabilities("video").codecs;
+        tr.setCodecPreferences(c.filter(function (x) { return /h264/i.test(x.mimeType); }).concat(c.filter(function (x) { return !/h264/i.test(x.mimeType); })));
+      }
+    });
+    p.onconnectionstatechange = function () {
+      if (p !== pc) return;
+      if (p.connectionState === "connected") say("Casting. Keep this tab open; you can minimise it.");
+      if (p.connectionState === "failed" || p.connectionState === "disconnected") { stop(); say("Connection lost. Press Share screen to try again."); }
+    };
+    await p.setLocalDescription(await p.createOffer());
+    await gathered(p);
+    say("Connecting to the phone…");
+    var r = await fetch(PHONE + "/offer?code=" + code, { method: "POST", body: p.localDescription.sdp });
+    if (r.status === 403) { stop(); return say("Wrong code. Check the headset. After 5 wrong codes, open Laptop in the app again for a new one."); }
+    if (!r.ok) throw new Error("phone answered " + r.status);
+    for (var i = 0; i < 60 && p === pc; i++) {
+      await sleep(250);
+      var a = await fetch(PHONE + "/answer?code=" + code);
+      if (a.status === 200) {
+        await p.setRemoteDescription({ type: "answer", sdp: await a.text() });
+        var s = p.getSenders().find(function (x) { return x.track && x.track.kind === "video"; });
+        var prm = s.getParameters();
+        if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+        prm.encodings[0].maxBitrate = 20000000;
+        prm.encodings[0].maxFramerate = 60;
+        prm.degradationPreference = "maintain-framerate";
+        await s.setParameters(prm).catch(function () {});
+        return;
+      }
+    }
+    if (p === pc) { stop(); say("The phone did not answer. Is the Laptop page open in JioDive?"); }
+  } catch (e) {
+    stop();
+    say("Can't reach the phone at " + PHONE + ". Same Wi-Fi? Laptop page open in JioDive? (" + e.message + ")");
+  }
+};
+</script>
+</body>
+</html>

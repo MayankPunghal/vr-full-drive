@@ -91,6 +91,7 @@
   </div>
 
   <h2>Tools</h2>
+  <div class="list" style="margin-bottom:10px"><div class="row"><a class="main" href="jiodive://laptop"><span class="ico">💻</span><span class="t">Laptop screen over Wi-Fi</span></a></div></div>
   <div class="list"><div class="row"><a class="main" href="jiodive://diag"><span class="ico">✓</span><span class="t">Playback and DRM test page</span></a></div></div>
 </main>
 <script>
@@ -105,12 +106,13 @@ function vtile(icon, title, sub, href, color) {
   if (sub) { var s = document.createElement("span"); s.textContent = sub; a.appendChild(s); }
   return a;
 }
-// Second VR row: voice search, then the newest phone videos and bookmarks, five cells at most.
+// Second VR row: voice search, laptop screen, then the newest phone videos and bookmarks, five cells at most.
 function renderVr() {
   var box = document.getElementById("vrecent"); box.textContent = "";
   box.appendChild(vtile("🎤", "Search", "by voice", "jiodive://voice", "#2a2a36"));
-  recent.videos.slice(0, 4).forEach(function (v) { box.appendChild(vtile("▶", v.title, "Phone video", "jiodive://play?u=" + encodeURIComponent(v.url))); });
-  recent.bookmarks.slice(0, 4 - Math.min(4, recent.videos.length)).forEach(function (b) {
+  box.appendChild(vtile("💻", "Laptop", "screen over Wi-Fi", "jiodive://laptop", "#2a2a36"));
+  recent.videos.slice(0, 3).forEach(function (v) { box.appendChild(vtile("▶", v.title, "Phone video", "jiodive://play?u=" + encodeURIComponent(v.url))); });
+  recent.bookmarks.slice(0, 3 - Math.min(3, recent.videos.length)).forEach(function (b) {
     var host = ""; try { host = new URL(b.url).hostname.replace(/^www\./, ""); } catch (e) {}
     box.appendChild(vtile("★", b.title || host, host, b.url));
   });

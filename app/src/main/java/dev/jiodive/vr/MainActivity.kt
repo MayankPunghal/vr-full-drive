@@ -81,6 +81,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var assetLoader: WebViewAssetLoader
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private var cast: CastServer? = null
     private var defaultUa = ""
     private var desktopUa = ""
     private var defaultUaMeta: UserAgentMetadata? = null
@@ -158,7 +159,7 @@ class MainActivity : AppCompatActivity() {
                 return false
             }
 
-            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) { videoFill = false }
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) { videoFill = false; if (url != LAPTOP) stopCast() }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                 // Only real pages: a blocked intent:// or app link must not show in the address bar.
@@ -171,6 +172,7 @@ class MainActivity : AppCompatActivity() {
                 when (url) {
                     HOME -> view.evaluateJavascript("renderBookmarks(${prefs.bookmarksJson()});renderVideos(${prefs.videosJson()});setVr(${vr != null})", null)
                     DIAG -> view.evaluateJavascript("setNative(${Diagnostics.nativeInfo(this@MainActivity)})", null)
+                    LAPTOP -> startCast()
                 }
             }
         }
@@ -241,6 +243,7 @@ class MainActivity : AppCompatActivity() {
             "play" -> url.getQueryParameter("u")?.let { playLocal(Uri.parse(it)) }
             "remove-video" -> url.getQueryParameter("u")?.let { prefs.removeVideo(it); web.reload() }
             "diag" -> web.loadUrl(DIAG)
+            "laptop" -> web.loadUrl(LAPTOP)
             "voice" -> vr?.ui?.openVoice(intoPage = false)
         }
     }
@@ -740,6 +743,34 @@ class MainActivity : AppCompatActivity() {
 
     fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
+    /** Laptop page open: start the LAN cast server and show its address and code on the page. */
+    private fun startCast() {
+        stopCast()
+        val page = assets.open("cast-sender.html").bufferedReader().use { it.readText() }
+        val c = try { CastServer(page) { sdp -> runOnUiThread { onCastOffer(sdp) } } } catch (e: java.io.IOException) {
+            js("say('Could not start: '+" + JSONObject.quote(e.message ?: "port busy") + ")"); return
+        }
+        cast = c
+        js("setInfo(" + JSONObject.quote("http://${c.host}:${CastServer.PORT}") + ",'${c.code}')")
+    }
+
+    private fun stopCast() { cast?.close(); cast = null }
+
+    // The page answers asynchronously; poll its window.__answer for up to 6 s.
+    private fun onCastOffer(sdp: String) {
+        val c = cast ?: return
+        js("castOffer(" + JSONObject.quote(sdp) + ")")
+        var tries = 0
+        fun poll() {
+            web.evaluateJavascript("window.__answer||''") { r ->
+                val a = runCatching { org.json.JSONArray("[$r]").getString(0) }.getOrDefault("")
+                if (cast !== c) return@evaluateJavascript
+                if (a.isNotEmpty()) c.setAnswer(a) else if (++tries < 24) web.postDelayed({ poll() }, 250)
+            }
+        }
+        poll()
+    }
+
     // ---------------------------------------------------------------- videos from phone storage
 
     private var player: ExoPlayer? = null
@@ -806,6 +837,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        stopCast()
         closeLocal()
         exitVr()
         web.destroy()
@@ -816,6 +848,7 @@ class MainActivity : AppCompatActivity() {
         const val ASSET_ORIGIN = "https://appassets.androidplatform.net"
         const val HOME = "$ASSET_ORIGIN/assets/home.html"
         const val DIAG = "$ASSET_ORIGIN/assets/diag.html"
+        const val LAPTOP = "$ASSET_ORIGIN/assets/laptop.html"
 
         // Virtual screen the browser renders into. 1920x1080 at 240 dpi = 1280x720 CSS pixels.
         const val VD_W = 1920
